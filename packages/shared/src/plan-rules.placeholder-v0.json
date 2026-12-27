@@ -1,0 +1,17 @@
+{
+  "version": "placeholder-v0",
+  "status": "placeholder",
+  "source": "Sponsor-supplied placeholder rules, 2026-11-21 (D-03). To be replaced after MVP validation. NOT approved by finance, the insurer or actuarial sign-off.",
+  "waitingDays": {
+    "general_illness": 30,
+    "pre_existing": 180,
+    "specific_treatment": 90,
+    "maternity": 270,
+    "accident": 0
+  },
+  "graceDays": 30,
+  "reinstatementDays": 30,
+  "restrictNonEmergencyInGrace": true,
+  "waitingResetOnReinstatement": true,
+  "dependants": { "childMaxAge": 18, "childMaxAgeFullTimeEducation": 25 }
+}

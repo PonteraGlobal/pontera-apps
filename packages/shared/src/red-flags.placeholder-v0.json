@@ -1,0 +1,27 @@
+{
+  "version": "placeholder-v0",
+  "status": "placeholder",
+  "source": "Categories taken from the sponsor-supplied D-04 text (2026-11-21): chest pain, severe breathing difficulty, stroke symptoms, seizures, loss of consciousness, severe bleeding, anaphylaxis. Phrase patterns are engineering placeholders. NOT clinically reviewed.",
+  "medicalDirector": { "name": "Dr Rasheed Adeniran", "signOff": "pending" },
+  "responseDeadlineMinutes": 15,
+  "emergencyGuidance": "Your symptoms may be an emergency. Go to the nearest emergency facility now or call [EMERGENCY_NUMBER_TO_BE_SET]. Do not wait for a reply from us.",
+  "rules": [
+    { "id": "chest_pain", "label": "Chest pain", "patterns": [
+      "chest\\s*(pain|tight\\w*|pressure|heav\\w*)", "chest\\s+(is\\s+|feels?\\s+|dey\\s+)?(tight\\w*|heav\\w*|pressure)", "pain\\s+in\\s+(my\\s+|the\\s+)?chest", "chest\\s+dey\\s+pain" ] },
+    { "id": "breathing_difficulty", "label": "Severe breathing difficulty", "patterns": [
+      "(can'?t|cannot|unable\\s+to|struggl\\w*\\s+to|no\\s+fit|hard\\s+to|difficult\\w*)\\s*(to\\s+)?breath\\w*",
+      "short(ness)?\\s+of\\s+breath", "breathless", "gasping" ] },
+    { "id": "stroke_symptoms", "label": "Possible stroke", "patterns": [
+      "face\\s+(is\\s+)?(droop\\w*|dropp\\w*)", "slurr\\w*\\s+(speech|words)", "weakness\\s+on\\s+(one|the\\s+one)\\s+side",
+      "(sudden|suddenly)\\s+(weak\\w*|numb\\w*)", "can'?t\\s+(move|lift)\\s+(my\\s+)?(arm|leg)", "\\bstroke\\b" ] },
+    { "id": "seizure", "label": "Seizure", "patterns": [ "seizure", "convuls\\w*", "\\bfits?\\b", "epilep\\w*" ] },
+    { "id": "loss_of_consciousness", "label": "Loss of consciousness", "patterns": [
+      "unconscious", "passed\\s+out", "\\bfaint(ed|ing)?\\b", "collaps\\w*", "unresponsive", "not\\s+responding", "blacked\\s+out" ] },
+    { "id": "severe_bleeding", "label": "Severe bleeding", "patterns": [
+      "(severe|heavy|profuse|too\\s+much|a\\s+lot\\s+of)\\s+bleed\\w*", "bleed\\w*\\s+(heavily|a\\s+lot|non-?stop)",
+      "(bleeding|blood)\\s+(won'?t|will\\s+not|cannot|can'?t)\\s+stop", "vomit\\w*\\s+(up\\s+)?blood", "cough\\w*\\s+(up\\s+)?blood" ] },
+    { "id": "anaphylaxis", "label": "Possible severe allergic reaction", "patterns": [
+      "anaphyla\\w*", "(swell\\w*|swollen)\\s+(of\\s+)?(my\\s+|the\\s+)?(face|lips|tongue|throat)",
+      "throat\\s+(is\\s+)?(clos\\w*|swell\\w*|tight\\w*)", "allergic\\s+reaction" ] }
+  ]
+}

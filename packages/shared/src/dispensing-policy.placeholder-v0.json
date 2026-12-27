@@ -1,0 +1,25 @@
+{
+  "version": "placeholder-v0",
+  "status": "placeholder",
+  "source": "Engineering placeholder, 2026-11-25, from the sponsor direction that controlled drugs are allowed under stringent rules that can change. Class names, limits and conditions are NOT legal advice and NOT approved by the Medical Director, a pharmacist-in-charge or counsel. Mapping of actual drugs to classes is not built.",
+  "classes": {
+    "non_controlled": {
+      "controlled": false, "allowed": true,
+      "prescriberRoles": ["physician"], "maxDaysSupply": 90, "refillsAllowed": 3, "validityDays": 30, "minPatientAge": 0,
+      "pharmacistVerification": true, "pharmacyAuthorisationRequired": false, "secondApproval": false,
+      "delivery": { "allowed": true, "idCheckAtHandover": false, "signatureRequired": true, "recipientMustBePatient": false }
+    },
+    "controlled_tier_1": {
+      "controlled": true, "allowed": true,
+      "prescriberRoles": ["physician"], "maxDaysSupply": 14, "refillsAllowed": 0, "validityDays": 7, "minPatientAge": 18,
+      "pharmacistVerification": true, "pharmacyAuthorisationRequired": true, "secondApproval": false,
+      "delivery": { "allowed": true, "idCheckAtHandover": true, "signatureRequired": true, "recipientMustBePatient": true }
+    },
+    "controlled_tier_2": {
+      "controlled": true, "allowed": true,
+      "prescriberRoles": ["physician"], "maxDaysSupply": 7, "refillsAllowed": 0, "validityDays": 3, "minPatientAge": 18,
+      "pharmacistVerification": true, "pharmacyAuthorisationRequired": true, "secondApproval": true,
+      "delivery": { "allowed": false, "idCheckAtHandover": true, "signatureRequired": true, "recipientMustBePatient": true }
+    }
+  }
+}

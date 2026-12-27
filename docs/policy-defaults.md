@@ -1,0 +1,37 @@
+# Policy defaults taken from similar services (placeholders, not sign-off)
+
+The owner asked for these to be set by looking at comparable businesses. They are starting points, easy to change (one constant each), and each needs its named owner to confirm before real patients are served. Nothing here is legal, clinical or regulatory advice.
+
+## Delivery rules (owner to confirm: Medical Director + Operations)
+| Rule | Default | Basis |
+|---|---|---|
+| Delivery attempts | Up to 3 failures, then pick-up at the pharmacy (already built) | Online pharmacies usually allow redelivery, often with a charge or a limited hold |
+| Waiting for pick-up | 15 days, then the pharmacy treats it as returned | Comparable services hold 15 to 30 days |
+| Medicine that comes back | Never restocked or resold. The pharmacy quarantines it, then returns it to the supplier or destroys it, and writes it down | UK/Canadian pharmacy policies; Nigerian guidance on returned stock (verify against the NAFDAC text) |
+| Controlled drugs | Never retried or converted automatically. Always a manual case for the Medical Director and pharmacist, recorded | Controlled Medicines Regulations 2019 cover the whole chain including disposal (text still to be read) |
+| Refrigerated medicines | Not offered for delivery in the MVP | Comparable services dispose of them after short delays |
+
+Built today: the 3-failure limit, no automatic handling of controlled drugs. NOT built: the 15-day hold, the quarantine/destroy record. They need a pharmacy-side screen (next candidates).
+
+## Duty roster (owner: Medical Director)
+- Shifts: self-declared on the day, up to 12 hours (was 24). Planning shifts in advance is not built; the pilot is small enough to do it by phone. Build it when there are more than about 10 clinicians.
+- Minimum cover: 2 people per role (triage nurse, physician), matching the VA suggestion of at least two licensed providers. The Medical Director sees a warning at 1 and a red alert at 0. Alerts still go to everyone with the role when nobody is on duty.
+- Who sets it: each clinician for themselves; the Medical Director watches.
+
+## Consent wording and withdrawal (owner: DPO + counsel)
+- Age: under 18 is a child, so a parent or guardian consents; the platform must check the guardian, not just a ticked box (NDPA 2023 s.31, per KPMG/PwC summaries).
+- Withdrawing: allowed any time, never changes what was lawfully done before. After withdrawal no new health requests are accepted and no non-essential messages are sent.
+- Care already under way (open consultation, prescription, delivery): finishes, because stopping midway can harm the patient; the records are kept for the legal retention period. This reading of the law needs counsel to confirm.
+- The wording text itself stays `placeholder-v0` until counsel writes it.
+
+## Dependants, groups and agents (owner: Product + Compliance)
+| Rule | Default | Basis |
+|---|---|---|
+| Dependants per member | 5 (spouse + up to 4 children under 18) | NHIA family cover |
+| Adult age | 18 | Child's Rights Act, referenced by the NDPA |
+| Groups per administrator / members per group | 3 / 200 (unchanged) | No benchmark found; keep until pilot data |
+| Agent batch / hourly limit | 50 / 200 (unchanged) | No benchmark found |
+| Agent approval | A supervisor approves each new agent (built) | Comparable group-enrolment schemes use a responsible party to initiate enrolment |
+
+## System administrator sign-in (MVP)
+`SYSADMIN_AUTH=totp_mvp` in the environment accepts phone code + authenticator code in place of the hardware key. Limit it to one or two named people. Replace with security-key sign-in before wider launch (F-91).

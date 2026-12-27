@@ -1,0 +1,531 @@
+{
+  "version": "1.0.0",
+  "source": "SDS v2.0 section 6.3 (rows with basis 'sds-matrix'); rows with basis 'derived' are engineering derivations from the section 6.1 role catalogue and MUST be approved (finding F-23).",
+  "domains": [
+    "member_data",
+    "clinical",
+    "prescription",
+    "lab",
+    "ledger",
+    "claims",
+    "audit",
+    "metrics",
+    "ai_governance",
+    "provider_network",
+    "delivery",
+    "system_config",
+    "consent",
+    "intake"
+  ],
+  "actions": [
+    "create",
+    "read",
+    "update",
+    "approve",
+    "dispense",
+    "configure"
+  ],
+  "roles": {
+    "member": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "read": [
+            "own"
+          ],
+          "update": [
+            "own"
+          ]
+        },
+        "clinical": {
+          "read": [
+            "own"
+          ]
+        },
+        "prescription": {
+          "read": [
+            "own"
+          ]
+        },
+        "lab": {
+          "read": [
+            "own"
+          ]
+        },
+        "ledger": {
+          "read": [
+            "own"
+          ]
+        },
+        "consent": {
+          "create": [
+            "own"
+          ],
+          "read": [
+            "own"
+          ],
+          "update": [
+            "own"
+          ]
+        },
+        "delivery": {
+          "read": [
+            "own"
+          ]
+        },
+        "intake": {
+          "create": [
+            "own"
+          ],
+          "read": [
+            "own"
+          ]
+        }
+      }
+    },
+    "group_admin": {
+      "basis": "derived",
+      "grants": {
+        "member_data": {
+          "read": [
+            "masked_group"
+          ],
+          "create": [
+            "masked_group"
+          ],
+          "update": [
+            "masked_group"
+          ]
+        },
+        "ledger": {
+          "read": [
+            "masked_group"
+          ]
+        }
+      }
+    },
+    "enrolment_agent": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "create": [
+            "own_batch"
+          ],
+          "read": [
+            "own_batch"
+          ]
+        },
+        "ledger": {
+          "create": [
+            "own_batch"
+          ],
+          "read": [
+            "own_batch"
+          ]
+        },
+        "consent": {
+          "create": [
+            "own_batch"
+          ]
+        }
+      }
+    },
+    "agent_supervisor": {
+      "basis": "derived",
+      "grants": {
+        "member_data": {
+          "read": [
+            "masked"
+          ],
+          "approve": [
+            "agent_onboarding"
+          ]
+        },
+        "ledger": {
+          "read": [
+            "masked"
+          ],
+          "approve": [
+            "float_variance"
+          ]
+        }
+      }
+    },
+    "physician": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "read": [
+            "assigned"
+          ]
+        },
+        "clinical": {
+          "create": [
+            "assigned"
+          ],
+          "read": [
+            "assigned"
+          ],
+          "update": [
+            "assigned"
+          ]
+        },
+        "prescription": {
+          "create": [
+            "assigned"
+          ],
+          "read": [
+            "assigned"
+          ]
+        },
+        "lab": {
+          "create": [
+            "referral"
+          ],
+          "read": [
+            "assigned"
+          ]
+        },
+        "intake": {
+          "read": [
+            "assigned"
+          ]
+        }
+      }
+    },
+    "triage_nurse": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "read": [
+            "assigned"
+          ]
+        },
+        "clinical": {
+          "read": [
+            "assigned"
+          ],
+          "update": [
+            "assigned"
+          ]
+        },
+        "ai_governance": {
+          "approve": [
+            "ai_routing"
+          ]
+        },
+        "intake": {
+          "read": [
+            "assigned"
+          ],
+          "update": [
+            "assigned"
+          ]
+        }
+      }
+    },
+    "medical_director": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "read": [
+            "masked"
+          ]
+        },
+        "clinical": {
+          "read": [
+            "governance"
+          ]
+        },
+        "prescription": {
+          "read": [
+            "governance"
+          ]
+        },
+        "lab": {
+          "read": [
+            "governance"
+          ]
+        },
+        "audit": {
+          "read": [
+            "clinical"
+          ]
+        },
+        "ai_governance": {
+          "approve": [
+            "rules",
+            "ai_safety"
+          ],
+          "configure": [
+            "kill_switch"
+          ]
+        },
+        "intake": {
+          "read": [
+            "governance"
+          ]
+        }
+      }
+    },
+    "pharmacy": {
+      "basis": "sds-matrix",
+      "grants": {
+        "prescription": {
+          "read": [
+            "token"
+          ],
+          "dispense": [
+            "token"
+          ]
+        },
+        "claims": {
+          "create": [
+            "events"
+          ]
+        }
+      }
+    },
+    "laboratory": {
+      "basis": "sds-matrix",
+      "grants": {
+        "lab": {
+          "read": [
+            "org_referral"
+          ],
+          "create": [
+            "results"
+          ],
+          "update": [
+            "results"
+          ]
+        },
+        "claims": {
+          "create": [
+            "events"
+          ]
+        }
+      }
+    },
+    "logistics": {
+      "basis": "sds-matrix",
+      "grants": {
+        "delivery": {
+          "read": [
+            "org_assigned"
+          ],
+          "update": [
+            "org_assigned"
+          ],
+          "create": [
+            "org_assigned"
+          ]
+        }
+      }
+    },
+    "support_agent": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "read": [
+            "masked"
+          ]
+        },
+        "ledger": {
+          "read": [
+            "masked"
+          ]
+        }
+      }
+    },
+    "claims_officer": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "read": [
+            "masked"
+          ]
+        },
+        "clinical": {
+          "read": [
+            "evidence"
+          ]
+        },
+        "claims": {
+          "read": [
+            "in_limit"
+          ],
+          "approve": [
+            "in_limit"
+          ]
+        }
+      }
+    },
+    "finance_officer": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "read": [
+            "masked"
+          ]
+        },
+        "ledger": {
+          "read": [
+            "any"
+          ],
+          "create": [
+            "settlement_prepare"
+          ],
+          "approve": [
+            "maker_checker"
+          ]
+        },
+        "claims": {
+          "read": [
+            "any"
+          ]
+        },
+        "metrics": {
+          "read": [
+            "finance"
+          ]
+        }
+      }
+    },
+    "network_manager": {
+      "basis": "derived",
+      "grants": {
+        "provider_network": {
+          "create": [
+            "any"
+          ],
+          "read": [
+            "any"
+          ],
+          "update": [
+            "any"
+          ],
+          "approve": [
+            "credentials"
+          ]
+        }
+      }
+    },
+    "operations_manager": {
+      "basis": "derived",
+      "grants": {
+        "metrics": {
+          "read": [
+            "aggregate"
+          ]
+        },
+        "provider_network": {
+          "read": [
+            "any"
+          ]
+        },
+        "delivery": {
+          "read": [
+            "any"
+          ],
+          "update": [
+            "reassign"
+          ]
+        }
+      }
+    },
+    "compliance_dpo": {
+      "basis": "sds-matrix",
+      "grants": {
+        "member_data": {
+          "read": [
+            "dsr"
+          ]
+        },
+        "consent": {
+          "read": [
+            "any"
+          ],
+          "approve": [
+            "dsr"
+          ]
+        },
+        "audit": {
+          "read": [
+            "any"
+          ]
+        },
+        "ai_governance": {
+          "read": [
+            "logs"
+          ]
+        }
+      }
+    },
+    "executive": {
+      "basis": "sds-matrix",
+      "grants": {
+        "ledger": {
+          "read": [
+            "aggregate"
+          ]
+        },
+        "claims": {
+          "read": [
+            "aggregate"
+          ]
+        },
+        "metrics": {
+          "read": [
+            "aggregate"
+          ]
+        }
+      }
+    },
+    "system_admin": {
+      "basis": "sds-matrix",
+      "grants": {
+        "system_config": {
+          "create": [
+            "any"
+          ],
+          "read": [
+            "any"
+          ],
+          "update": [
+            "any"
+          ],
+          "configure": [
+            "any"
+          ]
+        },
+        "audit": {
+          "read": [
+            "technical"
+          ]
+        },
+        "ai_governance": {
+          "configure": [
+            "kill_switch",
+            "config"
+          ]
+        }
+      }
+    },
+    "ai_service": {
+      "basis": "sds-matrix",
+      "grants": {
+        "metrics": {
+          "read": [
+            "aggregate"
+          ]
+        },
+        "ai_governance": {
+          "create": [
+            "draft"
+          ]
+        }
+      }
+    }
+  }
+}

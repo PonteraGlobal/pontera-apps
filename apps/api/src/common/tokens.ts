@@ -1,0 +1,11 @@
+export const DB = Symbol('DB');
+export const ENV = Symbol('ENV');
+export const CRYPTO = Symbol('CRYPTO');
+export const SMS = Symbol('SMS');
+export const LOGGER = Symbol('LOGGER');
+export const CHANNELS = Symbol('CHANNELS');
+export const PAYMENTS = Symbol('PAYMENTS');
+export const COURIER = Symbol('COURIER');
+export const TELEMED = Symbol('TELEMED');
+export const LAB = Symbol('LAB');
+export const GEO = Symbol('GEO');
