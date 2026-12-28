@@ -11,7 +11,7 @@ The owner asked for these to be set by looking at comparable businesses. They ar
 | Controlled drugs | Never retried or converted automatically. Always a manual case for the Medical Director and pharmacist, recorded | Controlled Medicines Regulations 2019 cover the whole chain including disposal (text still to be read) |
 | Refrigerated medicines | Not offered for delivery in the MVP | Comparable services dispose of them after short delays |
 
-Built today: the 3-failure limit, no automatic handling of controlled drugs. NOT built: the 15-day hold, the quarantine/destroy record. They need a pharmacy-side screen (next candidates).
+Built: the 3-failure limit, no automatic handling of controlled drugs, the 15-day hold for pick-up orders, and the pharmacy record of medicine set apart then returned or destroyed (F-93). Not built: witness rules for controlled-drug destruction.
 
 ## Duty roster (owner: Medical Director)
 - Shifts: self-declared on the day, up to 12 hours (was 24). Planning shifts in advance is not built; the pilot is small enough to do it by phone. Build it when there are more than about 10 clinicians.

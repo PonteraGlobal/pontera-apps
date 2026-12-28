@@ -28,7 +28,7 @@ import { PaymentsService } from './payments/payments.service';
 import { PaymentsController, WebhooksController } from './payments/payments.controller';
 import { CourierProvider, MockCourier } from './logistics/courier';
 import { LogisticsService } from './logistics/logistics.service';
-import { CourierWebhookController, MemberLogisticsController, OperationsController, PharmacyController, PrescribingController } from './logistics/logistics.controller';
+import { CourierWebhookController, MemberLogisticsController, OperationsController, PharmacyController, PharmacyReturnsController, PrescribingController } from './logistics/logistics.controller';
 import { DailyTelemedicine, MockTelemedicine, TelemedicineProvider } from './telemedicine/telemedicine';
 import { TelemedicineService } from './telemedicine/telemedicine.service';
 import { MemberTelemedicineController, PhysicianTelemedicineController, TelemedicineWebhookController } from './telemedicine/telemedicine.controller';
@@ -61,7 +61,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [AuthController, AdminController, HealthController, MembersController, IntakeController, QueueController, PaymentsController, WebhooksController, NetworkController, MemberPharmacyController, DispensingPolicyController,
-        MemberLogisticsController, PrescribingController, PharmacyController, OperationsController, CourierWebhookController,
+        MemberLogisticsController, PrescribingController, PharmacyController, PharmacyReturnsController, OperationsController, CourierWebhookController,
         MemberTelemedicineController, PhysicianTelemedicineController, TelemedicineWebhookController, WaitingController,
         PhysicianLabController, MemberLabController, LabWebhookController, MemberGeoController,
         DutyController, MemberConsentController, DependantsController, AgentOnboardingController, CaptureController, MemberGroupController, GroupAdminController],

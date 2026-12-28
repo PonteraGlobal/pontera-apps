@@ -21,6 +21,9 @@ type Outcome = 'delivered' | 'picked_up' | 'failed' | 'duplicate_event' | 'unkno
 /** Handover codes are hashed with a server key; the courier sends the code the patient reads out. */
 const codeHash = (key: string, code: string) => hmacHex(key, `handover:${code}`);
 
+/** Days a pick-up order is held before the pharmacy may take it back. Placeholder from comparable services (15 to 30 days). */
+export const RETURN_HOLD_DAYS = 15;
+
 @Injectable()
 export class LogisticsService {
   constructor(
@@ -382,6 +385,43 @@ export class LogisticsService {
         await enqueueNotify(c, 'rx_ready_collection', { kind: 'rx_member', id: rxId }, `rx:${rxId}:to-collection:${id}`);
       }
       await this.audit.record({ actorUserId: p.userId, actorRole: p.activeRole, action: `delivery.${action}`, resourceType: 'delivery', resourceId: id, outcome: ['retried', 'collection'].includes(res) ? 'success' : 'denied', metadata: { result: res } }, c);
+      return res;
+    }, { userId: p.userId });
+  }
+
+  // ------------------------------------------------------------------ medicine that comes back (placeholder rules: F-89, F-92)
+  /** Orders that may be taken back (failed delivery, or not collected after the hold period) plus what has already been recorded. No patient details. */
+  async returnsList(p: Principal) {
+    const pharmacyId = this.pharmacyOf(p);
+    return this.db.tx(async (c) => {
+      const eligible = (await c.query(
+        `SELECT r.id, r.controlled, r.delivery, r.drug_class AS "drugClass", r.dispensed_at AS "dispensedAt",
+                CASE WHEN r.delivery THEN 'delivery_failed' ELSE 'not_collected' END AS reason
+         FROM prescriptions r LEFT JOIN deliveries d ON d.prescription_id = r.id
+         WHERE r.pharmacy_id=$1 AND NOT EXISTS (SELECT 1 FROM returned_medicine m WHERE m.prescription_id = r.id)
+           AND ((r.delivery AND d.status = 'failed') OR (NOT r.delivery AND r.status = 'dispensed' AND r.dispensed_at <= now() - interval '${RETURN_HOLD_DAYS} days'))
+         ORDER BY r.issued_at LIMIT 100`, [pharmacyId])).rows;
+      const recorded = (await c.query(
+        `SELECT prescription_id AS id, controlled, reason, state, note, received_at AS "receivedAt", resolved_at AS "resolvedAt"
+         FROM returned_medicine WHERE pharmacy_id=$1 ORDER BY received_at DESC LIMIT 100`, [pharmacyId])).rows;
+      return { holdDays: RETURN_HOLD_DAYS, eligible, recorded };
+    }, { userId: p.userId });
+  }
+
+  async returnReceive(p: Principal, rxId: string) {
+    this.pharmacyOf(p);
+    return this.db.tx(async (c) => {
+      const res = (await c.query<{ r: string }>('SELECT return_receive($1) AS r', [rxId])).rows[0].r;
+      await this.clinicalAudit(c, p, 'pharmacy', 'medicine.return_received', rxId, { result: res }, res === 'quarantined' ? 'success' : 'denied');
+      return res;
+    }, { userId: p.userId });
+  }
+
+  async returnResolve(p: Principal, rxId: string, state: 'returned_to_supplier' | 'destroyed', note: string) {
+    this.pharmacyOf(p);
+    return this.db.tx(async (c) => {
+      const res = (await c.query<{ r: string }>('SELECT return_resolve($1,$2,$3) AS r', [rxId, state, note])).rows[0].r;
+      await this.clinicalAudit(c, p, 'pharmacy', 'medicine.return_resolved', rxId, { result: res }, res === state ? 'success' : 'denied');   // the note itself stays out of the audit trail
       return res;
     }, { userId: p.userId });
   }

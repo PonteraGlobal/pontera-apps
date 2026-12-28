@@ -211,7 +211,50 @@ export function PharmacyConsole({ token }: { token: string }) {
           )}
         </article>
       ))}
-    </section></div>
+    </section>
+    <ReturnsCard token={token} /></div>
+  );
+}
+
+interface ReturnsData {
+  holdDays: number;
+  eligible: { id: string; controlled: boolean; delivery: boolean; drugClass: string; reason: string }[];
+  recorded: { id: string; controlled: boolean; reason: string; state: string; note: string | null; receivedAt: string; resolvedAt: string | null }[];
+}
+/** Medicine that comes back: take it in (quarantine), then return it to the supplier or destroy it. It is never put back on the shelf. */
+function ReturnsCard({ token }: { token: string }) {
+  const f = useFeed<ReturnsData>(token, '/api/v1/pharmacy/returns', 30000);
+  const [error, setError] = useState('');
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  async function act(id: string, step: 'receive' | 'resolve', body?: unknown) {
+    setError('');
+    try { await api(`/api/v1/pharmacy/returns/${id}/${step}`, { method: 'POST', token, body }); await f.refresh(); } catch (e) { setError((e as Error).message); }
+  }
+  const quarantined = f.data?.recorded.filter((r) => r.state === 'quarantined') ?? [];
+  const closed = f.data?.recorded.filter((r) => r.state !== 'quarantined') ?? [];
+  if (f.data && !f.data.eligible.length && !f.data.recorded.length) return null;
+  return (
+    <section className="card" aria-labelledby="ret-h"><h2 id="ret-h">Medicine that came back</h2>
+      <p className="muted">Returned medicine is never put back on the shelf. Keep it apart, then send it back to the supplier or destroy it, and write down what you did.</p>
+      <Err text={error || f.error} />
+      {f.data?.eligible.map((e) => (
+        <article key={e.id} className="card" aria-label="Order to take back">
+          <p><strong>{label(e.reason)}</strong>{e.controlled ? ' · controlled medicine' : ''} · {label(e.drugClass)}{e.reason === 'not_collected' ? ` · not collected after ${f.data?.holdDays} days` : ''}</p>
+          <button onClick={() => act(e.id, 'receive')}>I have the medicine back (set it apart)</button>
+        </article>
+      ))}
+      {quarantined.map((r) => (
+        <article key={r.id} className="card" aria-label="Medicine set apart">
+          <p><strong>Set apart</strong>{r.controlled ? ' · controlled medicine' : ''} · since {when(r.receivedAt)}</p>
+          <input aria-label="What you did" placeholder={r.controlled ? 'What you did, who witnessed it (10+ characters)' : 'What you did'} value={notes[r.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} />
+          <div className="row">
+            <button disabled={(notes[r.id] ?? '').trim().length < (r.controlled ? 10 : 3)} onClick={() => act(r.id, 'resolve', { outcome: 'returned_to_supplier', note: notes[r.id] })}>Sent back to supplier</button>
+            <button className="secondary" disabled={(notes[r.id] ?? '').trim().length < (r.controlled ? 10 : 3)} onClick={() => act(r.id, 'resolve', { outcome: 'destroyed', note: notes[r.id] })}>Destroyed</button>
+          </div>
+        </article>
+      ))}
+      {closed.length > 0 && <p className="muted">{closed.length} closed: {closed.slice(0, 5).map((r) => label(r.state)).join(', ')}</p>}
+    </section>
   );
 }
 

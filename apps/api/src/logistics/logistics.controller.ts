@@ -103,6 +103,34 @@ export class PharmacyController {
   }
 }
 
+/** Medicine that comes back to the pharmacy: quarantine, then return to the supplier or destroy. Never restocked. */
+@Controller('api/v1/pharmacy/returns')
+export class PharmacyReturnsController {
+  constructor(private readonly logistics: LogisticsService) {}
+
+  @Get() @RequirePermission('prescription', 'read', { clinical: true })
+  list(@CurrentPrincipal() p: Principal) { return this.logistics.returnsList(p); }
+
+  @Post(':id/receive') @HttpCode(200) @RequirePermission('prescription', 'dispense', { clinical: true })
+  async receive(@CurrentPrincipal() p: Principal, @Param('id', ParseUUIDPipe) id: string) {
+    return this.outcome(await this.logistics.returnReceive(p, id), 'quarantined');
+  }
+
+  @Post(':id/resolve') @HttpCode(200) @RequirePermission('prescription', 'dispense', { clinical: true })
+  async resolve(@CurrentPrincipal() p: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() raw: unknown) {
+    const b = parse(z.object({ outcome: z.enum(['returned_to_supplier', 'destroyed']), note: z.string().trim().min(3).max(500) }), raw);
+    return this.outcome(await this.logistics.returnResolve(p, id, b.outcome, b.note), b.outcome);
+  }
+
+  private outcome(res: string, ok: string) {
+    if (res === ok) return { state: res };
+    if (res === 'not_found') throw new NotFoundException();
+    if (res === 'denied') throw new ForbiddenException();
+    if (res === 'note_too_short') throw new BadRequestException('controlled medicines need a fuller note (at least 10 characters)');
+    throw new ConflictException(res);
+  }
+}
+
 @Controller('api/v1/operations')
 export class OperationsController {
   constructor(private readonly logistics: LogisticsService) {}
