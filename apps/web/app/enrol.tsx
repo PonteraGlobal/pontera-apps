@@ -1,7 +1,8 @@
 'use client';
 
-import { useCallback, useState, type FormEvent, type ReactNode } from 'react';
-import { api } from './api';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError } from './api';
+import { hasQueue, save as saveQueue, unlock as unlockQueue, type QueuedItem, type Unlocked } from './offline-queue';
 import { Err, Pill, label, useFeed, when } from './staff';
 
 // ------------------------------------------------------------------ member: consent centre
@@ -203,32 +204,86 @@ interface DepForm { fullName: string; bornOn: string; relationship: string }
 const blank = () => ({ phone: '', fullName: '', language: 'en', method: 'agent_signature', proofRef: '', purposes: ['care_delivery'] as string[], idType: 'nin_slip', idRef: '', deps: [] as DepForm[] });
 const STATUS_TEXT: Record<string, string> = { accepted: 'Saved. The person can now sign in with this phone number.', duplicate_ignored: 'Already saved earlier (nothing changed).', conflict: 'This phone number already has an account. Nothing was changed.' };
 
+const WORDING_CACHE = 'pontera.agent.wording.v1';   // the wording text is not personal data, so it may be kept for offline use
+const readWording = (): Wording | null => { try { const t = localStorage.getItem(WORDING_CACHE); return t ? (JSON.parse(t) as Wording) : null; } catch { return null; } };
+type SyncResult = { status: string; problems?: string[] };
+
 export function AgentConsole({ token }: { token: string }) {
-  const wording = useFeed<Wording>(token, '/api/v1/enrolment/wording', 600000);
+  const wordingFeed = useFeed<Wording>(token, '/api/v1/enrolment/wording', 600000);
+  const [cached, setCached] = useState<Wording | null>(null);
+  useEffect(() => { setCached(readWording()); }, []);
+  useEffect(() => { if (wordingFeed.data) { try { localStorage.setItem(WORDING_CACHE, JSON.stringify(wordingFeed.data)); } catch { /* storage blocked */ } } }, [wordingFeed.data]);
+  const wording = { data: wordingFeed.data ?? cached, error: wordingFeed.data ? '' : wordingFeed.error };
   const batch = useFeed<{ items: BatchRow[] }>(token, '/api/v1/enrolment/batch', 20000);
   const [f, setF] = useState(blank());
   const [error, setError] = useState(''); const [note, setNote] = useState('');
+  // Offline queue (encrypted with the agent's PIN; see offline-queue.ts and finding F-94).
+  const [sess, setSess] = useState<Unlocked | null>(null);
+  const [queue, setQueue] = useState<QueuedItem[]>([]);
+  const [pin, setPin] = useState(''); const [syncing, setSyncing] = useState(false);
+  const busy = useRef(false);
   const toggle = (p: string) => setF((s) => ({ ...s, purposes: s.purposes.includes(p) ? s.purposes.filter((x) => x !== p) : [...s.purposes, p] }));
   const setDep = (i: number, d: Partial<DepForm>) => setF((s) => ({ ...s, deps: s.deps.map((x, j) => (j === i ? { ...x, ...d } : x)) }));
+
+  async function unlockWithPin(e: FormEvent) {
+    e.preventDefault(); setError('');
+    try { const r = await unlockQueue(pin); setSess(r.session); setQueue(r.items); setPin(''); }
+    catch (er) { setError((er as Error).message === 'wrong_pin' ? 'That PIN does not open the saved sign-ups.' : 'Could not unlock.'); }
+  }
+  async function persist(next: QueuedItem[], s = sess) { setQueue(next); if (s) await saveQueue(s, next); }
+
+  const sync = useCallback(async () => {
+    const todo = queue.filter((q) => !q.problem); const stuck = queue.filter((q) => q.problem);   // items with a problem wait for the agent, they are not re-sent
+    if (!sess || busy.current || todo.length === 0) return;
+    busy.current = true; setSyncing(true);
+    try {
+      const keep: QueuedItem[] = [...stuck]; let sent = 0;
+      for (let i = 0; i < todo.length; i += 50) {
+        const chunk = todo.slice(i, i + 50);
+        let results: SyncResult[];
+        try { results = (await api<{ results: SyncResult[] }>('/api/v1/enrolment/batch', { method: 'POST', token, body: { items: chunk.map((q) => q.item) } })).results; }
+        catch (er) { if (er instanceof ApiError && er.status === 0) { keep.push(...todo.slice(i)); break; } throw er; }
+        chunk.forEach((q, k) => { const r = results[k]; if (r.status === 'accepted' || r.status === 'duplicate_ignored') sent++; else keep.push({ ...q, problem: r.status === 'conflict' ? 'This phone number already has an account.' : `Not saved: ${r.problems?.join(', ') ?? r.status}` }); });
+      }
+      await persist(keep); if (sent) { setNote(`${sent} saved sign-up${sent === 1 ? '' : 's'} sent.`); await batch.refresh(); }
+    } catch (er) { setError((er as Error).message); }
+    finally { busy.current = false; setSyncing(false); }
+  }, [sess, queue, token]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { window.addEventListener('online', sync); const t = setInterval(sync, 30000); return () => { window.removeEventListener('online', sync); clearInterval(t); }; }, [sync]);
+
   async function submit(e: FormEvent) {
     e.preventDefault(); setError(''); setNote('');
+    const item = {
+      clientRef: `web-${crypto.randomUUID()}`, phone: f.phone, fullName: f.fullName, language: f.language,
+      consent: { method: f.method, proofRef: f.proofRef, wordingVersion: wording.data!.version, purposes: f.purposes },
+      identity: f.idType === 'none' ? { type: 'none' } : { type: f.idType, reference: f.idRef },
+      dependants: f.deps,
+    };
+    const keepForLater = async () => {
+      if (!sess) { setError('No connection. Type your PIN under "Work without internet" first, then save again.'); return; }
+      await persist([...queue, { clientRef: item.clientRef, savedAt: new Date().toISOString(), item }]);
+      setNote('No connection: saved on this phone, protected by your PIN. It will be sent when you are back online.'); setF(blank());
+    };
+    if (!navigator.onLine) return keepForLater();
     try {
-      const item = {
-        clientRef: `web-${crypto.randomUUID()}`, phone: f.phone, fullName: f.fullName, language: f.language,
-        consent: { method: f.method, proofRef: f.proofRef, wordingVersion: wording.data!.version, purposes: f.purposes },
-        identity: f.idType === 'none' ? { type: 'none' } : { type: f.idType, reference: f.idRef },
-        dependants: f.deps,
-      };
-      const r = await api<{ results: { status: string; problems?: string[] }[] }>('/api/v1/enrolment/batch', { method: 'POST', token, body: { items: [item] } });
+      const r = await api<{ results: SyncResult[] }>('/api/v1/enrolment/batch', { method: 'POST', token, body: { items: [item] } });
       const res = r.results[0];
       if (res.status === 'rejected') setError(`Not saved. Please check: ${res.problems?.join(', ')}`);
       else { setNote(STATUS_TEXT[res.status] ?? res.status); if (res.status === 'accepted') setF(blank()); await batch.refresh(); }
-    } catch (er) { setError((er as Error).message); }
+    } catch (er) { if (er instanceof ApiError && er.status === 0) return keepForLater(); setError((er as Error).message); }
   }
   return (
     <div className="staff two">
       <section className="card"><h2>Sign someone up</h2>
-        <p className="muted">Read the permissions below to the person, or let them read them, before they sign or agree by voice. Working without internet is part of the phone app, which is not built yet.</p>
+        <p className="muted">Read the permissions below to the person, or let them read them, before they sign or agree by voice. Without internet, sign-ups are kept on this phone, locked with your PIN, and sent when you are back online.</p>
+        {!sess && (
+          <form onSubmit={unlockWithPin} aria-label="Work without internet" className="row">
+            <label htmlFor="ag-pin" style={{ margin: 0 }}>Work without internet{hasQueue() ? ' (saved sign-ups are waiting)' : ''}: your PIN</label>
+            <input id="ag-pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(e) => setPin(e.target.value)} style={{ width: 'auto' }} />
+            <button className="secondary" disabled={pin.length < 4}>Unlock</button>
+          </form>)}
+        {sess && <p className="muted" role="status">Offline protection is on. {queue.length} waiting to be sent {queue.length > 0 && <button type="button" className="secondary" onClick={sync} disabled={syncing}>{syncing ? 'Sending…' : 'Send now'}</button>}</p>}
+        {queue.map((q) => <p key={q.clientRef} className={q.problem ? 'error' : 'muted'}>Saved {when(q.savedAt)}{q.problem ? ` · ${q.problem}` : ''} {q.problem && <button type="button" className="secondary" onClick={() => persist(queue.filter((x) => x.clientRef !== q.clientRef))}>Discard</button>}</p>)}
         <form onSubmit={submit} aria-label="Sign someone up">
           <label htmlFor="ag-ph">Their phone number</label><input id="ag-ph" inputMode="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} required />
           <label htmlFor="ag-nm">Full name</label><input id="ag-nm" value={f.fullName} onChange={(e) => setF({ ...f, fullName: e.target.value })} required />
@@ -254,7 +309,7 @@ export function AgentConsole({ token }: { token: string }) {
               <select aria-label={`Dependant ${i + 1} relationship`} value={d.relationship} onChange={(e) => setDep(i, { relationship: e.target.value })}>{['spouse', 'child', 'parent', 'sibling', 'other'].map((r) => <option key={r}>{r}</option>)}</select>
               <button type="button" className="secondary" onClick={() => setF((s) => ({ ...s, deps: s.deps.filter((_, j) => j !== i) }))}>Remove</button>
             </div>))}
-          {f.deps.length < 4 && <button type="button" className="secondary" onClick={() => setF((s) => ({ ...s, deps: [...s.deps, { fullName: '', bornOn: '', relationship: 'child' }] }))}>Add a dependant</button>}
+          {f.deps.length < 5 && <button type="button" className="secondary" onClick={() => setF((s) => ({ ...s, deps: [...s.deps, { fullName: '', bornOn: '', relationship: 'child' }] }))}>Add a dependant</button>}
           <button disabled={!wording.data}>Save</button>
         </form>
         {note && <p role="status">{note}</p>}<Err text={error || wording.error} />
