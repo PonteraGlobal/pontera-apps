@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { AuthenticatedOnly, CurrentPrincipal, GrantedScopes, Public, RequirePermission } from '../rbac/rbac';
 import { Principal } from '../auth/session.service';
+import { ASSOCIATIONS, CONTRIBUTION_INTERVALS, CONTRIBUTION_LIMITS, NG_STATES, SEX_VALUES, TRIAGE_PRIORITIES } from '@pontera/shared';
 import { LogisticsService } from './logistics.service';
 
 const parse = <T,>(schema: z.ZodType<T>, raw: unknown): T => {
@@ -27,9 +28,20 @@ export class MemberLogisticsController {
   setProfile(@CurrentPrincipal() p: Principal, @Body() raw: unknown) {
     const b = parse(z.object({
       dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-      address: z.object({ addressText: z.string().trim().min(5).max(300), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).optional(),
+      address: z.object({ addressText: z.string().trim().min(5).max(300), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180), approximate: z.boolean().optional() }).optional(),
+      registration: z.object({
+        fullName: z.string().trim().min(2).max(120), dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), sex: z.enum(SEX_VALUES),
+        state: z.string().trim().min(2).max(40), town: z.string().trim().min(2).max(80), occupation: z.string().trim().min(2).max(80), association: z.string().trim().min(2).max(40),
+      }).optional(),
+      contribution: z.object({ interval: z.enum(CONTRIBUTION_INTERVALS), amountKobo: z.number().int().min(CONTRIBUTION_LIMITS.minKobo).max(CONTRIBUTION_LIMITS.maxKobo) }).optional(),
     }), raw);
     return this.logistics.setProfile(p.userId, b);
+  }
+
+  /** Lists the app needs to draw its forms: one source of truth, so the web and mobile apps never drift. */
+  @Get('reference') @RequirePermission('member_data', 'read')
+  reference() {
+    return { states: NG_STATES.map((s) => ({ name: s.name, capital: s.capital, lat: s.lat, lon: s.lon })), associations: ASSOCIATIONS, sexes: SEX_VALUES, contributionIntervals: CONTRIBUTION_INTERVALS, contributionLimits: CONTRIBUTION_LIMITS, priorities: TRIAGE_PRIORITIES };
   }
 
   @Get('prescriptions') @RequirePermission('prescription', 'read')

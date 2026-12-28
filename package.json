@@ -17,6 +17,7 @@
     "db:migrate": "npm run migrate -w @pontera/api",
     "dev:seed": "node scripts/dev-seed.js",
     "dev:totp": "node scripts/dev-totp.js",
+    "dev:reset-mfa": "node scripts/dev-reset-mfa.js",
     "dev:api": "npm run start:dev -w @pontera/api",
     "dev:web": "npm run dev -w @pontera/web",
     "dev:backdate": "node scripts/dev-backdate.js",

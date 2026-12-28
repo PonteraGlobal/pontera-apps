@@ -1,6 +1,6 @@
 import { GeoPoint, validPoint } from '@pontera/shared';
 
-export interface Place { lat: number; lon: number; label: string }
+export interface Place { lat: number; lon: number; label: string; approximate?: boolean }
 export interface GeoProvider {
   readonly name: string;
   readonly live: boolean;
@@ -10,7 +10,7 @@ export interface GeoProvider {
    */
   roadKm(origin: GeoPoint, dests: { id: string; point: GeoPoint }[]): Promise<Record<string, number> | null>;
   /** Address text to candidate places in Nigeria. The address text IS sent to the provider, so call this only on a member's explicit request. */
-  geocode(query: string): Promise<Place[]>;
+  geocode(query: string, opts?: { proximity?: GeoPoint }): Promise<Place[]>;
 }
 
 /** No maps provider configured: callers use straight-line distance and members use their phone's location. */
@@ -34,9 +34,9 @@ export class MapboxGeo implements GeoProvider {
     private readonly cacheMs = 10 * 60_000,
   ) {}
 
-  private async get<T>(path: string, params: Record<string, string>): Promise<T> {
+  private async get<T>(path: string, params: Record<string, string>, timeoutMs = this.timeoutMs): Promise<T> {
     const qs = new URLSearchParams({ ...params, access_token: this.token });
-    const res = await this.fetchImpl(`${this.base}${path}?${qs}`, { signal: AbortSignal.timeout(this.timeoutMs) });
+    const res = await this.fetchImpl(`${this.base}${path}?${qs}`, { signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) throw new Error(`mapbox ${path.split('/').slice(0, 3).join('/')} failed with status ${res.status}`);
     return (await res.json()) as T;
   }
@@ -65,11 +65,15 @@ export class MapboxGeo implements GeoProvider {
     } catch { return null; }
   }
 
-  async geocode(query: string): Promise<Place[]> {
+  async geocode(query: string, opts: { proximity?: GeoPoint } = {}): Promise<Place[]> {
     const q = query.trim().slice(0, 200);
     if (q.length < 4) return [];
     const j = await this.get<{ features?: { geometry?: { coordinates?: number[] }; properties?: { full_address?: string; name?: string; place_formatted?: string } }[] }>(
-      '/search/geocode/v6/forward', { q, country: 'ng', limit: '4', language: 'en' });
+      '/search/geocode/v6/forward', {
+        q, country: 'ng', limit: '5', language: 'en',
+        // Someone in Osogbo is more likely to mean Osogbo: bias results toward the state they chose (ranking only; nothing is hidden by it).
+        ...(opts.proximity && validPoint(opts.proximity) ? { proximity: `${opts.proximity.lon.toFixed(4)},${opts.proximity.lat.toFixed(4)}` } : {}),
+      }, 8000);                                                  // a person is waiting on this answer: allow longer than the routing calls
     const out: Place[] = [];
     for (const f of j.features ?? []) {
       const [lon, lat] = f.geometry?.coordinates ?? [];

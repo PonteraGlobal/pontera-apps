@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { randomInt, randomUUID } from 'crypto';
-import { Role, ageOn, evaluateBenefit, evaluatePrescription, missingFactors, validPoint, DispensingDecision } from '@pontera/shared';
+import { Role, ageOn, evaluateBenefit, evaluatePrescription, missingFactors, validPoint, DispensingDecision, NG_STATES, NG_STATE_NAMES, ASSOCIATIONS, SEX_VALUES, ContributionInterval } from '@pontera/shared';
 import { COURIER, CRYPTO, DB, ENV } from '../common/tokens';
 import { Env } from '../config/env';
 import { Db } from '../db/db.service';
@@ -13,9 +13,12 @@ import { DispensingPolicyService } from '../network/dispensing-policy.service';
 import { lagosToday, rulesForVersion } from '../members/members.controller';
 import { CourierProvider } from './courier';
 import { enqueueNotify } from '../notify/enqueue';
+import { LicenceService } from '../clinical/licence.controller';
 
 export interface Item { name: string; dose: string; instructions: string }
-export interface Address { addressText: string; lat: number; lon: number }
+export interface Address { addressText: string; lat: number; lon: number; approximate?: boolean }
+export interface RegistrationInput { fullName: string; dateOfBirth: string; sex: (typeof SEX_VALUES)[number]; state: string; town: string; occupation: string; association: string }
+export interface ProfileInput { dateOfBirth?: string; address?: Address; registration?: RegistrationInput; contribution?: { interval: ContributionInterval; amountKobo: number } }
 type Outcome = 'delivered' | 'picked_up' | 'failed' | 'duplicate_event' | 'unknown_reference' | 'invalid_transition' | 'code_mismatch' | 'proof_incomplete' | 'locked';
 
 /** Handover codes are hashed with a server key; the courier sends the code the patient reads out. */
@@ -29,38 +32,77 @@ export class LogisticsService {
   constructor(
     @Inject(DB) private readonly db: Db, @Inject(CRYPTO) private readonly crypto: FieldCrypto, @Inject(ENV) private readonly env: Env,
     @Inject(COURIER) readonly courier: CourierProvider,
-    private readonly audit: AuditService, private readonly network: NetworkService, private readonly policies: DispensingPolicyService,
+    private readonly audit: AuditService, private readonly network: NetworkService, private readonly policies: DispensingPolicyService, private readonly licences: LicenceService,
   ) {}
 
   private clinicalAudit(c: PoolClient, p: { userId: string }, role: string, action: string, id: string, metadata: Record<string, unknown> = {}, outcome: 'success' | 'denied' | 'error' = 'success') {
     return this.audit.record({ actorUserId: p.userId, actorRole: role, action, resourceType: 'prescription', resourceId: id, outcome, retentionClass: 'clinical_access', metadata }, c);
   }
 
-  // ------------------------------------------------------------------ member profile
-  async setProfile(userId: string, b: { dateOfBirth?: string; address?: Address }) {
-    if (b.dateOfBirth !== undefined) {
-      const today = lagosToday();
-      if (b.dateOfBirth > today || ageOn(b.dateOfBirth, today) > 120) throw new BadRequestException('dateOfBirth is not plausible');
-    }
+  // ------------------------------------------------------------------ member profile and first-time registration
+  async setProfile(userId: string, b: ProfileInput) {
+    const today = lagosToday();
+    const dob = b.registration?.dateOfBirth ?? b.dateOfBirth;
+    if (dob !== undefined && (dob > today || ageOn(dob, today) > 120)) throw new BadRequestException('dateOfBirth is not plausible');
     if (b.address && !validPoint(b.address)) throw new BadRequestException('invalid coordinates');
-    await this.db.tx(async (c) => {
+    const r = b.registration;
+    if (r) {
+      if (!NG_STATE_NAMES.includes(r.state)) throw new BadRequestException('choose a state from the list');
+      if (!(ASSOCIATIONS as readonly string[]).includes(r.association)) throw new BadRequestException('choose a group from the list');
+    }
+    const routed = await this.db.tx(async (c) => {
       await c.query(`INSERT INTO member_profiles(user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [userId]);
-      if (b.dateOfBirth !== undefined) await c.query('UPDATE member_profiles SET date_of_birth=$2, updated_at=now() WHERE user_id=$1', [userId, b.dateOfBirth]);
-      if (b.address) await c.query('UPDATE member_profiles SET address_enc=$2, updated_at=now() WHERE user_id=$1', [userId, this.crypto.encrypt(JSON.stringify(b.address), `profile:${userId}`)]);
-      await this.audit.record({ actorUserId: userId, actorRole: 'member', action: 'member.profile_updated', resourceType: 'member_profile', resourceId: userId, outcome: 'success', metadata: { fields: Object.keys(b) } }, c);
+      if (dob !== undefined) await c.query('UPDATE member_profiles SET date_of_birth=$2, updated_at=now() WHERE user_id=$1', [userId, dob]);
+      if (r) await c.query(
+        `UPDATE member_profiles SET full_name_enc=$2, sex=$3, home_state=$4, home_town=$5, occupation=$6, association=$7, registered_at=COALESCE(registered_at, now()), updated_at=now() WHERE user_id=$1`,
+        [userId, this.crypto.encrypt(r.fullName, `profile:${userId}:name`), r.sex, r.state, r.town, r.occupation, r.association]);
+      if (b.contribution) await c.query('UPDATE member_profiles SET contribution_interval=$2, contribution_amount_kobo=$3, updated_at=now() WHERE user_id=$1', [userId, b.contribution.interval, b.contribution.amountKobo]);
+      let routed = 0;
+      if (b.address) {
+        await c.query('UPDATE member_profiles SET address_enc=$2, updated_at=now() WHERE user_id=$1', [userId, this.crypto.encrypt(JSON.stringify(b.address), `profile:${userId}`)]);
+        routed = await this.routeWaitingForAddress(c, userId, b.address);
+      }
+      await this.audit.record({ actorUserId: userId, actorRole: 'member', action: r ? 'member.registered' : 'member.profile_updated', resourceType: 'member_profile', resourceId: userId, outcome: 'success', metadata: { fields: Object.keys(b), prescriptionsRouted: routed } }, c);
+      return routed;
     }, { userId });
-    return this.getProfile(userId);
+    return { ...(await this.getProfile(userId)), prescriptionsRouted: routed };
+  }
+
+  /** The patient has just given their address: send every prescription that was waiting for it to the nearest pharmacy. */
+  private async routeWaitingForAddress(c: PoolClient, userId: string, address: Address): Promise<number> {
+    const waiting = (await c.query<{ id: string; controlled: boolean; declined: string[] }>(
+      `SELECT id, controlled, declined_pharmacy_ids AS declined FROM prescriptions WHERE member_user_id=$1 AND status='awaiting_address' AND expires_at > now()`, [userId])).rows;
+    if (!waiting.length) return 0;
+    const preferred = (await c.query<{ pharmacy_id: string }>('SELECT pharmacy_id FROM preferred_pharmacies WHERE member_user_id=$1', [userId])).rows[0]?.pharmacy_id ?? null;
+    let n = 0;
+    for (const w of waiting) {
+      const route = await this.routeInTx(c, w.id, address, w.controlled, preferred, w.declined);
+      const ok = (await c.query<{ ok: boolean }>('SELECT rx_member_address($1,$2,$3,$4,$5) AS ok',
+        [w.id, this.crypto.encrypt(JSON.stringify(address), `rx:${w.id}:dropoff`), route.status, route.pharmacyId, route.reason])).rows[0].ok;
+      if (ok) { await this.afterRoute(c, w.id, route); n++; }
+    }
+    return n;
   }
 
   async getProfile(userId: string) {
-    const r = await this.db.tx((c) => c.query<{ dob: string | null; address_enc: Buffer | null }>(
-      `SELECT to_char(date_of_birth,'YYYY-MM-DD') AS dob, address_enc FROM member_profiles WHERE user_id=$1`, [userId]), { userId });
+    const r = await this.db.tx((c) => c.query<{ dob: string | null; address_enc: Buffer | null; full_name_enc: Buffer | null; sex: string | null; home_state: string | null; home_town: string | null; occupation: string | null; association: string | null; ci: string | null; ca: string | null; registered_at: string | null }>(
+      `SELECT to_char(date_of_birth,'YYYY-MM-DD') AS dob, address_enc, full_name_enc, sex, home_state, home_town, occupation, association,
+              contribution_interval AS ci, contribution_amount_kobo AS ca, registered_at FROM member_profiles WHERE user_id=$1`, [userId]), { userId });
     const row = r.rows[0];
-    return { dateOfBirth: row?.dob ?? null, address: row?.address_enc ? (JSON.parse(this.crypto.decrypt(row.address_enc, `profile:${userId}`)) as Address) : null };
+    return {
+      dateOfBirth: row?.dob ?? null,
+      address: row?.address_enc ? (JSON.parse(this.crypto.decrypt(row.address_enc, `profile:${userId}`)) as Address) : null,
+      registered: !!row?.registered_at,
+      registration: row?.registered_at ? {
+        fullName: row.full_name_enc ? this.crypto.decrypt(row.full_name_enc, `profile:${userId}:name`) : '', sex: row.sex, state: row.home_state, town: row.home_town, occupation: row.occupation, association: row.association,
+      } : null,
+      contribution: row?.ci && row.ca ? { interval: row.ci as ContributionInterval, amountKobo: Number(row.ca) } : null,
+    };
   }
 
   // ------------------------------------------------------------------ consultation (the physician's assignment to a member)
   async startConsultation(p: Principal, intakeId: string) {
+    await this.licences.assertOk(p.userId, 'physician');
     return this.db.tx(async (c) => {
       const row = (await c.query<{ member_user_id: string; red_flag: boolean; rules_version: string | null; commencement_date: string | null; paid_through: string | null; reinstated_on: string | null }>(
         `SELECT member_user_id, red_flag, rules_version, to_char(commencement_date,'YYYY-MM-DD') AS commencement_date, to_char(paid_through,'YYYY-MM-DD') AS paid_through,
@@ -115,6 +157,7 @@ export class LogisticsService {
   }
 
   async issue(p: Principal, consultationId: string, b: { items: Item[]; drugClass: string; daysSupply: number; refills: number; delivery: boolean }) {
+    await this.licences.assertOk(p.userId, 'physician');
     const policy = await this.policies.active();                       // read outside the transaction
     return this.db.tx(async (c) => {
       const con = (await c.query<{ member_user_id: string }>(`SELECT member_user_id FROM consultations WHERE id=$1 AND status='in_progress' AND physician_user_id=$2`, [consultationId, p.userId])).rows[0];
@@ -131,19 +174,20 @@ export class LogisticsService {
         await this.audit.record({ actorUserId: p.userId, actorRole: 'physician', action: 'prescription.refused', resourceType: 'consultation', resourceId: consultationId, outcome: 'denied', retentionClass: 'clinical_access', metadata: { drugClass: b.drugClass, reasons: decision.reasons, policyVersion: decision.policyVersion } });
         throw new HttpException({ message: 'prescription refused by dispensing policy', reasons: decision.reasons, policyVersion: decision.policyVersion }, 422);
       }
-      if (!ctx.address) throw new ConflictException({ message: 'the member has not added a delivery address', reason: 'MEMBER_ADDRESS_REQUIRED' });
-
+      // The patient is asked for their address AFTER the prescription exists. Until then it waits, and is routed the moment they add it.
       const needsSecond = decision.requirements.secondApproval;
       const route = needsSecond ? { status: 'awaiting_second_approval' as const, pharmacyId: null, reason: 'awaiting second approval', name: null }
+        : !ctx.address ? { status: 'awaiting_address' as const, pharmacyId: null, reason: 'waiting for the patient to add an address', name: null }
         : await this.routeInTx(c, id, ctx.address, decision.controlled, ctx.preferred, []);
       await c.query(
         `INSERT INTO prescriptions(id, consultation_id, member_user_id, physician_user_id, items_enc, drug_class, controlled, days_supply, refills, delivery,
                                    policy_version, policy_status, requirements, delivery_enc, status, pharmacy_id, route_reason, expires_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17, now() + make_interval(days => $18))`,
         [id, consultationId, con.member_user_id, p.userId, this.crypto.encrypt(JSON.stringify(b.items), `rx:${id}:items`), b.drugClass, decision.controlled, b.daysSupply, b.refills, b.delivery,
-          decision.policyVersion, decision.policyStatus, JSON.stringify(decision.requirements), this.crypto.encrypt(JSON.stringify(ctx.address), `rx:${id}:dropoff`),
+          decision.policyVersion, decision.policyStatus, JSON.stringify(decision.requirements), ctx.address ? this.crypto.encrypt(JSON.stringify(ctx.address), `rx:${id}:dropoff`) : null,
           route.status, route.pharmacyId, route.reason, decision.requirements.validityDays]);
-      await this.afterRoute(c, id, route);
+      if (route.status === 'awaiting_address') await enqueueNotify(c, 'rx_needs_address', { kind: 'rx_member', id }, `rx:${id}:needs_address`);
+      else await this.afterRoute(c, id, route);
       await this.clinicalAudit(c, p, 'physician', 'prescription.issued', id, { drugClass: b.drugClass, controlled: decision.controlled, policyVersion: decision.policyVersion, status: route.status, pharmacyId: route.pharmacyId });
       return { id, status: route.status, pharmacy: route.name, controlled: decision.controlled, requirements: decision.requirements, policyVersion: decision.policyVersion, policyStatus: decision.policyStatus };
     }, { userId: p.userId });
@@ -158,9 +202,11 @@ export class LogisticsService {
       if (!rx) throw new NotFoundException();
       if (rx.physician_user_id === p.userId) throw new ForbiddenException('the prescriber cannot give the second approval');
       const ctx = await this.context(c, rx.member_user_id);
-      const route = await this.routeInTx(c, id, ctx.address!, rx.controlled, ctx.preferred, []);
+      const route = ctx.address ? await this.routeInTx(c, id, ctx.address, rx.controlled, ctx.preferred, [])
+        : { status: 'awaiting_address' as const, pharmacyId: null, reason: 'waiting for the patient to add an address', name: null };
       await c.query(`UPDATE prescriptions SET status=$2, pharmacy_id=$3, route_reason=$4, second_approved_by=$5 WHERE id=$1`, [id, route.status, route.pharmacyId, route.reason, p.userId]);
-      await this.afterRoute(c, id, route);
+      if (ctx.address) await this.afterRoute(c, id, route);
+      else await enqueueNotify(c, 'rx_needs_address', { kind: 'rx_member', id }, `rx:${id}:needs_address`);
       await this.clinicalAudit(c, p, 'medical_director', 'prescription.second_approved', id, { status: route.status });
       return { id, status: route.status, pharmacy: route.name };
     }, { userId: p.userId });
@@ -182,7 +228,7 @@ export class LogisticsService {
 
   async cancel(p: Principal, id: string) {
     return this.db.tx(async (c) => {
-      const r = await c.query(`UPDATE prescriptions SET status='cancelled' WHERE id=$1 AND physician_user_id=$2 AND status IN ('awaiting_second_approval','unrouted','routed') RETURNING id`, [id, p.userId]);
+      const r = await c.query(`UPDATE prescriptions SET status='cancelled' WHERE id=$1 AND physician_user_id=$2 AND status IN ('awaiting_address','awaiting_second_approval','unrouted','routed') RETURNING id`, [id, p.userId]);
       if (!r.rowCount) throw new ConflictException('prescription not found or can no longer be cancelled');
       await this.clinicalAudit(c, p, 'physician', 'prescription.cancelled', id);
       return { id, status: 'cancelled' };

@@ -15,8 +15,8 @@ const http = () => request(h.app.getHttpServer());
 const today = () => lagosToday();
 
 type Who = { id: string; phone: string; auth: Record<string, string> };
-async function as(roles: string[], factors = ['otp', 'mfa'], orgId?: string): Promise<Who> {
-  const u = await seedUser(h, roles, orgId);
+async function as(roles: string[], factors = ['otp', 'mfa'], orgId?: string, licensed = true): Promise<Who> {
+  const u = await seedUser(h, roles, orgId, true, licensed);
   const s = await h.app.get(SessionService).create(u.id, factors, null);
   const auth = { Authorization: `Bearer ${s.token}` };
   if (roles.length === 1 && roles[0] !== 'member') await http().post('/api/v1/auth/role/switch').set(auth).send({ role: roles[0] });
@@ -87,7 +87,7 @@ describe('member profile', () => {
     const m = await as(['member'], ['otp']);
     await http().put('/api/v1/members/me/profile').set(m.auth).send({ dateOfBirth: '1985-02-03', address: { addressText: '12 Secret Lane, Yaba', lat: 6.5, lon: 3.37 } }).expect(200);
     const got = (await http().get('/api/v1/members/me/profile').set(m.auth).expect(200)).body;
-    expect(got).toEqual({ dateOfBirth: '1985-02-03', address: { addressText: '12 Secret Lane, Yaba', lat: 6.5, lon: 3.37 } });
+    expect(got).toMatchObject({ dateOfBirth: '1985-02-03', address: { addressText: '12 Secret Lane, Yaba', lat: 6.5, lon: 3.37 }, registered: false });
     const raw = (await h.owner.query('SELECT address_enc FROM member_profiles WHERE user_id=$1', [m.id])).rows[0].address_enc as Buffer;
     expect(raw.toString('utf8')).not.toContain('Secret Lane');
     for (const bad of [{ dateOfBirth: '2999-01-01' }, { dateOfBirth: '1800-01-01' }, { dateOfBirth: 'x' }, { address: { addressText: 'ab', lat: 6, lon: 3 } }, { address: { addressText: '12 Secret Lane', lat: 99, lon: 3 } }])
@@ -176,7 +176,6 @@ describe('issuing a prescription', () => {
   it('validates input and relationship: no address, bad body, someone else\'s consultation, no consultation', async () => {
     const m = await member(35.0, { address: false }); const phys = await as(['physician']), other = await as(['physician']);
     const con = await consult(phys, await intake(m));
-    expect((await issue(phys, con).expect(409)).body.reason).toBe('MEMBER_ADDRESS_REQUIRED');
     for (const bad of [{ items: [] }, { drugClass: 'Bad Class!' }, { daysSupply: 0 }, { daysSupply: 1.5 }, { refills: -1 }, { delivery: 'yes' }])
       await issue(phys, con, bad).expect(400);
     await issue(other, con).expect(404);                                                // not their consultation
@@ -184,6 +183,26 @@ describe('issuing a prescription', () => {
     await issue(phys, con).expect(404);                                                 // consultation closed
     const nurse = await as(['triage_nurse']);
     await issue(nurse, con).expect(403);
+  });
+
+  it('a prescription written before the patient has an address waits, then goes to the nearest pharmacy the moment they add one', async () => {
+    const nm = await as(['network_manager']);
+    const pharm = await activePharmacy(nm, 35.51);
+    const m = await member(35.5, { address: false }); const phys = await as(['physician']);
+    const con = await consult(phys, await intake(m));
+    const rx = (await issue(phys, con).expect(201)).body;
+    expect(rx.status).toBe('awaiting_address');
+    expect(await rxStatus(rx.id)).toBe('awaiting_address');
+    // the pharmacy sees nothing yet
+    expect((await h.owner.query(`SELECT count(*)::int n FROM prescriptions WHERE id=$1 AND pharmacy_id IS NOT NULL`, [rx.id])).rows[0].n).toBe(0);
+    // the patient adds an address: it is routed in the same step
+    const done = (await http().put('/api/v1/members/me/profile').set(m.auth).send({ address: { addressText: '9 Patient Close, Ikeja', lat: 35.5, lon: 3.35 } }).expect(200)).body;
+    expect(done.prescriptionsRouted).toBe(1);
+    expect(await rxStatus(rx.id)).toBe('routed');
+    expect((await h.owner.query('SELECT pharmacy_id FROM prescriptions WHERE id=$1', [rx.id])).rows[0].pharmacy_id).toBe(pharm.id);
+    // a doctor with no verified licence cannot prescribe
+    const unlicensed = await as(['physician'], ['otp', 'mfa'], undefined, false);
+    await http().post('/api/v1/clinical/consultations').set(unlicensed.auth).send({ intakeId: await intake(await member(35.6)) }).expect(403);
   });
 
   it('a controlled drug goes only to a pharmacy with a current controlled authorisation; none available => unrouted until one is authorised', async () => {

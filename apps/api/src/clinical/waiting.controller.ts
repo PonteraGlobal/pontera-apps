@@ -20,8 +20,8 @@ export class WaitingController {
   @Get() @RequirePermission('intake', 'read')
   async list(@CurrentPrincipal() p: Principal, @GrantedScopes() scopes: string[]) {
     requireClinical(scopes);
-    const r = await this.db.tx((c) => c.query<{ id: string; status: string; created_at: string; red_flag_rule_ids: string[] }>('SELECT * FROM waiting_intakes(50)'), { userId: p.userId });
-    return { items: r.rows.map((x) => ({ id: x.id, status: x.status, createdAt: x.created_at, redFlag: x.red_flag_rule_ids.length > 0, labels: label(x.red_flag_rule_ids) })) };
+    const r = await this.db.tx((c) => c.query<{ id: string; status: string; created_at: string; red_flag_rule_ids: string[]; priority: string; triaged: boolean; has_note: boolean }>('SELECT * FROM waiting_intakes(50)'), { userId: p.userId });
+    return { items: r.rows.map((x) => ({ id: x.id, status: x.status, createdAt: x.created_at, redFlag: x.red_flag_rule_ids.length > 0, labels: label(x.red_flag_rule_ids), priority: x.priority, triaged: x.triaged, hasNote: x.has_note })) };
   }
 
   @Get(':id') @RequirePermission('intake', 'read')
@@ -32,7 +32,9 @@ export class WaitingController {
         'SELECT complaint_enc, member_user_id, created_at, red_flag_rule_ids FROM intakes WHERE id=$1', [id])).rows[0];
       if (!row) throw new NotFoundException();
       await this.audit.record({ actorUserId: p.userId, actorRole: p.activeRole, action: 'intake.read', resourceType: 'intake', resourceId: id, outcome: 'success', retentionClass: 'clinical_access' }, c);
-      return { id, createdAt: row.created_at, labels: label(row.red_flag_rule_ids), redFlag: row.red_flag_rule_ids.length > 0, complaint: this.crypto.decrypt(row.complaint_enc, `intake:${row.member_user_id}`) };
+      const noteEnc = (await c.query<{ n: Buffer | null }>('SELECT triage_note_for($1) AS n', [id])).rows[0]?.n;
+      return { id, createdAt: row.created_at, labels: label(row.red_flag_rule_ids), redFlag: row.red_flag_rule_ids.length > 0, complaint: this.crypto.decrypt(row.complaint_enc, `intake:${row.member_user_id}`),
+        triageNote: noteEnc ? this.crypto.decrypt(noteEnc, `triage:${id}`) : null };
     }, { userId: p.userId });
   }
 }

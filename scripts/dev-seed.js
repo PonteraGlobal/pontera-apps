@@ -72,6 +72,12 @@ const PHARMACIES = [
     if (!has.rowCount) await db.query('INSERT INTO role_assignments(user_id, role, organisation_id) VALUES ($1,$2,$3)', [id, role, org]);
     saved[local] = { role, phone: local, totpSecret: secret, pharmacy: org ? PHARMACIES.find((x) => x.staff === local).name : undefined };
   }
+  // Demo doctor and nurse hold a verified practising licence (fake numbers) so every screen can be tried; real staff submit theirs and the Medical Director verifies it.
+  for (const [role, local] of STAFF.filter(([r]) => r === 'physician' || r === 'triage_nurse')) {
+    const ok = await db.query(`SELECT 1 FROM practitioner_licences WHERE user_id=$1 AND role=$2 AND status='verified' AND expires_on > current_date + 30`, [ids[local], role]);
+    if (!ok.rowCount) await db.query(`INSERT INTO practitioner_licences(user_id, role, body, licence_no_enc, issued_on, expires_on, status, decided_by, decided_at, decision_note)
+      VALUES ($1,$2,$3,$4,current_date - 30, current_date + 330,'verified',$5,now(),'demo licence (not real)')`, [ids[local], role, role === 'physician' ? 'MDCN' : 'NMCN', enc('DEMO-LICENCE-0001', 'licence:' + ids[local]), ids['08010000002']]);
+  }
   // Retire demo pharmacies left by older test scripts so routing only picks the two seeded ones.
   const keep = PHARMACIES.map((x) => x.licence);
   const old = await db.query(`UPDATE pharmacies SET status='suspended', status_reason='old demo data' WHERE status='active' AND licence_no LIKE 'DEMO-%' AND NOT (licence_no = ANY($1)) RETURNING 1`, [keep]);

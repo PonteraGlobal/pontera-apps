@@ -6,6 +6,7 @@ export const TEMPLATES = {
   red_flag_new: 'Pontera: a new urgent item needs your attention. Open the clinical queue.',
   red_flag_overdue: 'Pontera: an urgent item is OVERDUE. Open the clinical queue now.',
   break_glass_opened: 'Pontera: an emergency record access was opened and needs your review.',
+  rx_needs_address: 'Pontera: your doctor has sent you medicine. Open the app and add where you are so we can find the nearest pharmacy.',
   rx_new_order: 'Pontera: a new order is waiting for your pharmacy. Open the pharmacy queue.',
   order_unrouted: 'Pontera: an order could not be sent to a pharmacy and needs attention.',
   rx_ready_delivery: 'Pontera: your medicine is ready and a rider is being arranged. Open the app for your handover code.',

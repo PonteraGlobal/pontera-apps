@@ -33,3 +33,33 @@ label.inline { display:flex; gap:10px; align-items:center; font-weight:600; } la
 blockquote { margin:8px 0; padding:10px 14px; border-left:4px solid var(--brand); background:var(--bg); border-radius:6px; white-space:pre-wrap; }
 details > summary { cursor:pointer; font-weight:700; padding:8px 0; } details[open] > summary { margin-bottom:6px; }
 .card .card { background:var(--bg); }
+
+/* ---------- App shell, hub and service pages ---------- */
+.topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:8px 0 4px; }
+.brand { font-weight:800; font-size:1.35rem; letter-spacing:.2px; color:var(--brand); }
+.hero { background:linear-gradient(135deg,var(--brand),#0f8f7a); color:var(--brand-ink); border-radius:16px; padding:22px 20px; margin:12px 0; }
+.hero h1 { margin:0 0 4px; font-size:1.6rem; } .hero p { margin:0; opacity:.95; }
+.crumbs { display:flex; align-items:center; gap:10px; margin:6px 0 2px; }
+.crumbs button { min-height:40px; padding:8px 14px; }
+.tiles { display:grid; gap:14px; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); margin:14px 0; }
+.tile { text-align:left; display:flex; flex-direction:column; gap:6px; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:16px; padding:18px; min-height:132px; cursor:pointer; transition:transform .12s, box-shadow .12s, border-color .12s; }
+.tile:hover { transform:translateY(-2px); box-shadow:0 6px 18px rgba(0,0,0,.10); border-color:var(--brand); }
+.tile .ico { font-size:1.9rem; line-height:1; } .tile .t { font-weight:800; font-size:1.05rem; } .tile .d { color:var(--muted); font-size:.88rem; font-weight:500; }
+.tile .badge { align-self:flex-start; margin-top:auto; }
+.badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:.78rem; font-weight:800; background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--ink); }
+.badge.good { background:transparent; border-color:var(--ok); color:var(--ok); } .badge.bad { background:var(--bad-bg); border-color:var(--bad-line); color:var(--bad-line); }
+.steps { display:flex; gap:8px; margin:8px 0 14px; } .steps span { flex:1; height:8px; border-radius:99px; background:var(--line); } .steps span.on { background:var(--brand); }
+.chips { display:flex; gap:8px; flex-wrap:wrap; margin:8px 0; }
+.chip { min-height:44px; padding:8px 16px; border-radius:999px; background:transparent; color:var(--ink); border:2px solid var(--line); font-weight:700; }
+.chip.on { background:var(--brand); color:var(--brand-ink); border-color:var(--brand); }
+.grid2 { display:grid; gap:0 16px; grid-template-columns:1fr; } @media (min-width:640px) { .grid2 { grid-template-columns:1fr 1fr; } }
+.queue-hero { text-align:center; padding:8px 0; } .queue-hero .big { font-size:3rem; font-weight:900; line-height:1; color:var(--brand); }
+.bar { height:12px; border-radius:99px; background:var(--line); overflow:hidden; margin:10px 0; } .bar > i { display:block; height:100%; background:var(--brand); transition:width .5s; }
+.pri { display:inline-block; padding:2px 10px; border-radius:999px; font-size:.8rem; font-weight:800; text-transform:uppercase; letter-spacing:.4px; border:1px solid var(--line); }
+.pri.emergency { background:var(--bad-bg); color:var(--bad-line); border-color:var(--bad-line); } .pri.urgent { background:var(--warn-bg); border-color:var(--warn-line); } .pri.routine { color:var(--ok); border-color:var(--ok); }
+.callroom { background:#0c1217; color:#eaf2f6; border-radius:16px; padding:18px; margin:14px 0; }
+.callroom .stage { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:12px 0; } .callroom .tilev { background:#18222b; border-radius:12px; min-height:120px; display:flex; align-items:center; justify-content:center; font-weight:700; }
+.callroom button.secondary { color:#eaf2f6; border-color:#3a4a57; }
+.note { border-left:4px solid var(--warn-line); background:var(--warn-bg); border-radius:6px; padding:8px 12px; font-size:.92rem; }
+.toast { position:sticky; top:8px; z-index:5; background:var(--brand); color:var(--brand-ink); padding:10px 14px; border-radius:10px; margin:8px 0; font-weight:700; }
+@media (max-width:480px) { body { font-size:17px; } .tiles { grid-template-columns:1fr 1fr; } .tile { min-height:118px; padding:14px; } }

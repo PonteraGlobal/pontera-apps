@@ -47,7 +47,7 @@ export const crypto = () => new FieldCrypto(`v1:${TEST_KEYS.enc}`);
 
 /** Seed a user directly (owner connection) with the given roles; returns the E.164 phone. */
 const used = new Set<string>();
-export async function seedUser(h: Harness, roles: string[], orgId?: string, consent = true): Promise<{ id: string; phone: string }> {
+export async function seedUser(h: Harness, roles: string[], orgId?: string, consent = true, licensed = true): Promise<{ id: string; phone: string }> {
   let phone: string;
   do { phone = `+23480${String(randomInt(10000000, 99999999))}`; } while (used.has(phone));
   used.add(phone);
@@ -55,6 +55,11 @@ export async function seedUser(h: Harness, roles: string[], orgId?: string, cons
     [blindIndex(phone), crypto().encrypt(phone, 'users.phone')]);
   for (const role of roles)
     await h.owner.query('INSERT INTO role_assignments(user_id, role, organisation_id) VALUES ($1,$2,$3)', [r.rows[0].id, role, orgId ?? null]);
+  // doctors and nurses hold a verified practising licence by default, as onboarded staff do; pass licensed=false to test the gate
+  if (licensed)
+    for (const role of roles.filter((x) => x === 'physician' || x === 'triage_nurse'))
+      await h.owner.query(`INSERT INTO practitioner_licences(user_id, role, body, licence_no_enc, issued_on, expires_on, status, decided_at)
+        VALUES ($1,$2,$3,$4, current_date - 30, current_date + 300, 'verified', now())`, [r.rows[0].id, role, role === 'physician' ? 'MDCN' : 'NMCN', crypto().encrypt('TEST-LICENCE-0001', `licence:${r.rows[0].id}`)]);
   // members agree to care and to texts by default, as a real sign-up does; pass consent=false to test the gates
   if (consent && roles.includes('member'))
     for (const purpose of ['care_delivery', 'contact_sms'])

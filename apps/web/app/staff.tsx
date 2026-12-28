@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from './api';
+import { LicenceCard, LicenceReview, TriageDesk } from './triage';
+import { CallRoom } from './member';
 
 /** Poll an endpoint. Errors are shown, never thrown into the page. */
 export function useFeed<T>(token: string, path: string, every = 10000) {
@@ -22,7 +24,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 const plusDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 // ------------------------------------------------------------------ physician
-interface Waiting { id: string; createdAt: string; redFlag: boolean; labels: string[]; status: string }
+interface Waiting { id: string; createdAt: string; redFlag: boolean; labels: string[]; status: string; priority: 'emergency' | 'urgent' | 'routine'; triaged: boolean; hasNote: boolean }
 interface Consultation { id: string; intakeId: string; channel: string; sessionState: string; startedAt: string }
 interface RxRow { id: string; status: string; drugClass: string; controlled: boolean; issuedAt: string; pharmacy: string | null }
 
@@ -31,7 +33,8 @@ export function PhysicianConsole({ token }: { token: string }) {
   const cons = useFeed<Consultation[]>(token, '/api/v1/clinical/consultations');
   const rxs = useFeed<RxRow[]>(token, '/api/v1/clinical/prescriptions');
   const labs = useFeed<LabRow[]>(token, '/api/v1/clinical/lab-orders');
-  const [read, setRead] = useState<{ id: string; complaint: string } | null>(null);
+  const [read, setRead] = useState<{ id: string; complaint: string; triageNote: string | null } | null>(null);
+  const [room, setRoom] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
 
@@ -39,12 +42,12 @@ export function PhysicianConsole({ token }: { token: string }) {
     setError(''); setNote('');
     try { await fn(); await Promise.all([waiting.refresh(), cons.refresh(), rxs.refresh()]); } catch (e) { setError((e as Error).message); }
   }
-  const review = (id: string) => act(async () => { const d = await api<{ complaint: string }>(`/api/v1/clinical/waiting/${id}`, { token }); setRead({ id, complaint: d.complaint }); });
+  const review = (id: string) => act(async () => { const d = await api<{ complaint: string; triageNote: string | null }>(`/api/v1/clinical/waiting/${id}`, { token }); setRead({ id, complaint: d.complaint, triageNote: d.triageNote }); });
   const start = (id: string) => act(async () => { await api('/api/v1/clinical/consultations', { method: 'POST', token, body: { intakeId: id } }); setRead(null); });
   const open = (id: string, mode: 'video' | 'voice') => act(() => api(`/api/v1/clinical/consultations/${id}/session`, { method: 'POST', token, body: { mode } }));
   const join = (id: string) => act(async () => {
     const r = await api<{ url: string; live: boolean }>(`/api/v1/clinical/consultations/${id}/join`, { method: 'POST', token });
-    if (r.live) window.open(r.url, '_blank', 'noopener,noreferrer'); else setNote('Test mode: the video service is not connected, so no call opens.');
+    if (r.live) window.open(r.url, '_blank', 'noopener,noreferrer'); else setRoom(id);
   });
   const finish = (id: string) => act(() => api(`/api/v1/clinical/consultations/${id}/complete`, { method: 'POST', token }));
 
@@ -53,7 +56,8 @@ export function PhysicianConsole({ token }: { token: string }) {
   const shown = showAll ? queue : queue.slice(0, 5);
   return (
     <div className="staff two">
-      <div className="span"><DutyCard token={token} /></div>
+      <DutyCard token={token} />
+      <LicenceCard token={token} body="MDCN" />
       <section className="card" aria-labelledby="wait-h">
         <h2 id="wait-h">Waiting patients {waiting.data && <Pill>{queue.length}</Pill>}</h2>
         <Err text={error || waiting.error} />
@@ -61,8 +65,8 @@ export function PhysicianConsole({ token }: { token: string }) {
         {waiting.data && queue.length === 0 && <p className="muted">Nobody is waiting.</p>}
         {shown.map((w) => (
           <article key={w.id} className="card" aria-label="Waiting patient">
-            <p>{w.redFlag ? <strong>Urgent: {w.labels.join(', ')}</strong> : 'Routine'} · sent {when(w.createdAt)}</p>
-            {read?.id === w.id && <blockquote>{read.complaint}</blockquote>}
+            <p><span className={`pri ${w.priority}`}>{w.priority}</span> {w.redFlag ? <strong>{w.labels.join(', ')}</strong> : 'No red flags'} · sent {when(w.createdAt)}{w.triaged ? ' · triaged by a nurse' : ' · not triaged yet'}{w.hasNote ? ' · has a note' : ''}</p>
+            {read?.id === w.id && <><blockquote>{read.complaint}</blockquote>{read.triageNote && <p className="note"><strong>Nurse's note:</strong> {read.triageNote}</p>}</>}
             <div className="row">
               {read?.id !== w.id && <button className="secondary" onClick={() => review(w.id)}>Read what they wrote</button>}
               <button onClick={() => start(w.id)}>Start consultation</button>
@@ -70,7 +74,7 @@ export function PhysicianConsole({ token }: { token: string }) {
           </article>
         ))}
         {queue.length > 5 && <button className="secondary" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show all ${queue.length}`}</button>}
-        <p className="muted">Urgent cases are listed first, then oldest first.</p>
+        <p className="muted">Emergencies are listed first, then urgent, then the longest wait. You see patients the triage nurse has sent to you or to any doctor.</p>
       </section>
 
       <section className="card" aria-labelledby="mycon-h">
@@ -78,7 +82,8 @@ export function PhysicianConsole({ token }: { token: string }) {
         {cons.data?.length === 0 && <p className="muted">No open consultations.</p>}
         {cons.data?.map((c) => (
           <article key={c.id} className="card" aria-label="Consultation">
-            <p>Started {when(c.startedAt)} · call: <strong>{c.sessionState === 'none' ? 'not opened' : `${c.channel} (${c.sessionState})`}</strong></p>
+            <p>Started {when(c.startedAt)} · call: <strong>{c.sessionState === 'none' ? 'not opened' : c.sessionState === 'created' ? `${c.channel} ready, waiting for the patient` : `${c.channel} (${c.sessionState})`}</strong></p>
+            {room === c.id && <CallRoom who="You" other="Patient" onLeave={() => setRoom(null)} />}
             <div className="row">
               {c.sessionState === 'none'
                 ? (<><button className="secondary" onClick={() => open(c.id, 'video')}>Open video call</button><button className="secondary" onClick={() => open(c.id, 'voice')}>Open voice call</button></>)
@@ -124,7 +129,7 @@ function PrescribeForm({ token, consultationId, onDone }: { token: string; consu
       const r = await api<{ status: string; pharmacy: string | null }>(`/api/v1/clinical/consultations/${consultationId}/prescriptions`, {
         method: 'POST', token, body: { items: [{ name, dose, instructions }], drugClass, daysSupply: days, refills: 0, delivery },
       });
-      setMsg(r.status === 'routed' ? `Sent to ${r.pharmacy}.` : r.status === 'awaiting_second_approval' ? 'Waiting for a second approval from the Medical Director.' : `Saved: ${label(r.status)}.`);
+      setMsg(r.status === 'routed' ? `Sent to ${r.pharmacy}.` : r.status === 'awaiting_address' ? 'Saved. The patient has been asked for their address; the order goes to the nearest pharmacy as soon as they add it.' : r.status === 'awaiting_second_approval' ? 'Waiting for a second approval from the Medical Director.' : `Saved: ${label(r.status)}.`);
       setName(''); setDose(''); setInstructions(''); await onDone();
     } catch (er) { setErr((er as Error).message); } finally { setBusy(false); }
   }
@@ -162,7 +167,7 @@ export function MedicalDirectorConsole({ token }: { token: string }) {
     try { await api(`/api/v1/clinical/prescriptions/${id}/second-approve`, { method: 'POST', token }); await f.refresh(); } catch (e) { setError((e as Error).message); }
   }
   return (
-    <div className="staff"><DutyRosterCard token={token} /><section className="card" aria-labelledby="appr-h">
+    <div className="staff two"><DutyRosterCard token={token} /><LicenceReview token={token} /><TriageDesk token={token} canDecide={false} /><section className="card" aria-labelledby="appr-h">
       <h2 id="appr-h">Second approvals {f.data && <Pill>{f.data.length}</Pill>}</h2>
       <Err text={error || f.error} />
       {f.data?.length === 0 && <p className="muted">Nothing waiting for a second approval.</p>}

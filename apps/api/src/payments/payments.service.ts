@@ -1,6 +1,6 @@
 import { BadRequestException, HttpException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { randomBytes } from 'crypto';
-import { PLACEHOLDER_RULES } from '@pontera/shared';
+import { CONTRIBUTION_LIMITS, PLACEHOLDER_RULES, coverDaysFor } from '@pontera/shared';
 import { DB, PAYMENTS } from '../common/tokens';
 import { Db } from '../db/db.service';
 import { AuditService } from '../audit/audit.service';
@@ -23,19 +23,26 @@ export class PaymentsService {
   }
 
   /** Create the intent first (so a webhook can never arrive for an unknown reference), then call the provider with no tx open. */
-  async initiate(userId: string, planCode: string) {
+  async initiate(userId: string, planCode: string, customKobo?: number) {
     const reference = `PNT-${randomBytes(12).toString('hex').toUpperCase()}`;
     const intent = await this.db.tx(async (c) => {
-      const plan = (await c.query<{ code: string; amount_kobo: string; currency: string; status: string }>(
-        'SELECT code, amount_kobo, currency, status FROM plans WHERE code=$1 AND active', [planCode])).rows[0];
+      const plan = (await c.query<{ code: string; amount_kobo: string; currency: string; status: string; period_days: number }>(
+        'SELECT code, amount_kobo, currency, status, period_days FROM plans WHERE code=$1 AND active', [planCode])).rows[0];
       if (!plan) throw new BadRequestException('unknown plan');
+      // Flexible contribution: the member picks the amount; cover bought is that amount at the plan's daily rate (placeholder, F-96).
+      let amount = Number(plan.amount_kobo); let coverDays: number | null = null;
+      if (customKobo !== undefined) {
+        if (customKobo < CONTRIBUTION_LIMITS.minKobo || customKobo > CONTRIBUTION_LIMITS.maxKobo) throw new BadRequestException(`the amount must be between ${CONTRIBUTION_LIMITS.minKobo / 100} and ${CONTRIBUTION_LIMITS.maxKobo / 100} naira`);
+        amount = customKobo; coverDays = coverDaysFor(customKobo, Number(plan.amount_kobo), plan.period_days);
+        if (coverDays < 1) throw new BadRequestException('that amount is too small to buy a day of cover');
+      }
       const open = (await c.query<{ n: string }>(
         `SELECT count(*) AS n FROM payment_intents WHERE member_user_id=$1 AND status='initiated' AND created_at > now() - interval '1 hour'`, [userId])).rows[0];
       if (Number(open.n) >= MAX_OPEN_INTENTS_PER_HOUR) throw new HttpException('too many unpaid payment attempts; try again later', 429);
-      await c.query(`INSERT INTO payment_intents(member_user_id, plan_code, reference, amount_kobo, currency, provider) VALUES ($1,$2,$3,$4,$5,$6)`,
-        [userId, plan.code, reference, plan.amount_kobo, plan.currency, this.provider.name]);
+      await c.query(`INSERT INTO payment_intents(member_user_id, plan_code, reference, amount_kobo, currency, provider, cover_days) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [userId, plan.code, reference, amount, plan.currency, this.provider.name, coverDays]);
       await this.audit.record({ actorUserId: userId, actorRole: 'member', action: 'payment.initiated', resourceType: 'payment_intent', resourceId: reference, outcome: 'success' }, c);
-      return { amountKobo: Number(plan.amount_kobo), currency: plan.currency, planStatus: plan.status };
+      return { amountKobo: amount, currency: plan.currency, planStatus: plan.status, coverDays: coverDays ?? plan.period_days };
     }, { userId });
 
     try {

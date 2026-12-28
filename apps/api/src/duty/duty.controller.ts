@@ -6,6 +6,7 @@ import { FieldCrypto } from '../common/crypto';
 import { AuditService } from '../audit/audit.service';
 import { CurrentPrincipal, GrantedScopes, RequirePermission } from '../rbac/rbac';
 import { Principal } from '../auth/session.service';
+import { LicenceService } from '../clinical/licence.controller';
 
 const DUTY_ROLES = ['triage_nurse', 'physician'];
 /** Benchmark-based defaults (F-90): shifts up to 12 hours, at least 2 people per role so one person never carries the line alone. Owner sign-off pending. */
@@ -14,7 +15,7 @@ export const DUTY_RULES = { maxShiftHours: 12, minOnDuty: 2 } as const;
 /** Who is on duty. Clinicians set their own shifts (up to 24 hours each); the Medical Director sees who is on duty. Placeholder rules: F-44, F-90. */
 @Controller('api/v1/clinical/duty')
 export class DutyController {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(CRYPTO) private readonly crypto: FieldCrypto, private readonly audit: AuditService) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CRYPTO) private readonly crypto: FieldCrypto, private readonly audit: AuditService, private readonly licences: LicenceService) {}
 
   private role(p: Principal): string {
     if (!p.activeRole || !DUTY_ROLES.includes(p.activeRole)) throw new ForbiddenException('triage nurses and physicians only');
@@ -34,6 +35,7 @@ export class DutyController {
   @Post('start') @HttpCode(200) @RequirePermission('clinical', 'update')
   async start(@CurrentPrincipal() p: Principal, @Body() raw: unknown) {
     const role = this.role(p);
+    await this.licences.assertOk(p.userId, role as 'physician' | 'triage_nurse');   // no licence in date, no duty
     const b = z.object({ hours: z.number().int().min(1).max(DUTY_RULES.maxShiftHours) }).safeParse(raw);
     if (!b.success) throw new BadRequestException(`hours must be a whole number from 1 to ${DUTY_RULES.maxShiftHours}`);
     return this.db.tx(async (c) => {

@@ -35,3 +35,12 @@ Built: the 3-failure limit, no automatic handling of controlled drugs, the 15-da
 
 ## System administrator sign-in (MVP)
 `SYSADMIN_AUTH=totp_mvp` in the environment accepts phone code + authenticator code in place of the hardware key. Limit it to one or two named people. Replace with security-key sign-in before wider launch (F-91).
+
+## Added after the owner's review (all placeholders; owners named in the findings register)
+| Area | Default | Basis |
+|---|---|---|
+| Contribution | Any amount from N100 to N50,000, daily, weekly or monthly; cover bought at the plan's daily rate | Pay-as-you-go micro-health schemes let members pay small amounts as often as they can; the real rate is the company's decision (F-96) |
+| Queue order | Emergency, then urgent, then longest wait; untriaged red flags count as emergencies; requests expire after 48 hours | Standard emergency-triage practice; the 48 hours is a guess (F-98) |
+| Wait estimate | 10 minutes per consultation per doctor on duty | A guess; replace with measured times (F-98) |
+| Doctor and nurse licences | Verified by the Medical Director; at most about a year; warning 30 days before expiry; required for duty, consultations, prescribing and triage | Annual practising licence renewal for Nigerian doctors (MDCN) and nurses (NMCN); no register lookup (F-100) |
+| Delivery address | Asked only after a prescription exists | Owner's instruction (F-99) |

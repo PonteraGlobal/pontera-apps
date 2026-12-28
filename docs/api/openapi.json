@@ -471,7 +471,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:66",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:78",
         "security": [
           {
             "bearer": []
@@ -499,7 +499,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:51",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:63",
         "security": [
           {
             "bearer": []
@@ -529,7 +529,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:60",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:72",
         "security": [
           {
             "bearer": []
@@ -570,7 +570,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:54",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:66",
         "security": [
           {
             "bearer": []
@@ -693,7 +693,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:57",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:69",
         "security": [
           {
             "bearer": []
@@ -766,7 +766,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/duty/duty.controller.ts:47",
+        "x-source": "apps/api/src/duty/duty.controller.ts:49",
         "security": [
           {
             "bearer": []
@@ -797,7 +797,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/duty/duty.controller.ts:24",
+        "x-source": "apps/api/src/duty/duty.controller.ts:25",
         "security": [
           {
             "bearer": []
@@ -828,7 +828,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/duty/duty.controller.ts:58",
+        "x-source": "apps/api/src/duty/duty.controller.ts:60",
         "security": [
           {
             "bearer": []
@@ -859,7 +859,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/duty/duty.controller.ts:34",
+        "x-source": "apps/api/src/duty/duty.controller.ts:35",
         "security": [
           {
             "bearer": []
@@ -1058,6 +1058,133 @@
         }
       }
     },
+    "/api/v1/clinical/licence": {
+      "post": {
+        "operationId": "Licence_submit",
+        "tags": [
+          "Licence"
+        ],
+        "summary": "Submit",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/licence.controller.ts:102",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/clinical/licence/me": {
+      "get": {
+        "operationId": "Licence_mine",
+        "tags": [
+          "Licence"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/licence.controller.ts:96",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/clinical/licence/review": {
+      "get": {
+        "operationId": "Licence_review",
+        "tags": [
+          "Licence"
+        ],
+        "summary": "Review",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/licence.controller.ts:110",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/clinical/licence/{id}/decision": {
+      "post": {
+        "operationId": "Licence_decide",
+        "tags": [
+          "Licence"
+        ],
+        "summary": "Decide",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/licence.controller.ts:113",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
     "/api/v1/clinical/prescriptions": {
       "get": {
         "operationId": "Prescribing_mine",
@@ -1077,7 +1204,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:69",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:81",
         "security": [
           {
             "bearer": []
@@ -1118,7 +1245,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:75",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:87",
         "security": [
           {
             "bearer": []
@@ -1159,7 +1286,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:72",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:84",
         "security": [
           {
             "bearer": []
@@ -1200,7 +1327,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:79",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:91",
         "security": [
           {
             "bearer": []
@@ -1309,6 +1436,77 @@
           }
         },
         "x-source": "apps/api/src/clinical/queue.controller.ts:68",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/clinical/triage/board": {
+      "get": {
+        "operationId": "Triage_board",
+        "tags": [
+          "Triage"
+        ],
+        "summary": "Board",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/triage.controller.ts:28",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/clinical/triage/{id}": {
+      "post": {
+        "operationId": "Triage_triage",
+        "tags": [
+          "Triage"
+        ],
+        "summary": "Send a patient on: set urgency, optionally pick a doctor who is on duty, optionally leave a note for the doctor.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/triage.controller.ts:50",
         "security": [
           {
             "bearer": []
@@ -1931,7 +2129,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/geo/geo.controller.ts:17",
+        "x-source": "apps/api/src/geo/geo.controller.ts:18",
         "security": [
           {
             "bearer": []
@@ -2144,7 +2342,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:39",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:51",
         "security": [
           {
             "bearer": []
@@ -2548,7 +2746,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:35",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:47",
         "security": [
           {
             "bearer": []
@@ -2579,7 +2777,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:23",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:24",
         "security": [
           {
             "bearer": []
@@ -2608,7 +2806,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:26",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:27",
         "security": [
           {
             "bearer": []
@@ -2617,6 +2815,68 @@
         "x-permission": {
           "domain": "member_data",
           "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/queue": {
+      "get": {
+        "operationId": "MemberQueue_mine",
+        "tags": [
+          "MemberQueue"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/triage.controller.ts:83",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/reference": {
+      "get": {
+        "operationId": "MemberLogistics_reference",
+        "tags": [
+          "MemberLogistics"
+        ],
+        "summary": "Lists the app needs to draw its forms: one source of truth, so the web and mobile apps never drift.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:42",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
         }
       }
     },
@@ -2930,7 +3190,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:139",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:151",
         "security": [
           {
             "bearer": []
@@ -2970,7 +3230,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:146",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:158",
         "security": [
           {
             "bearer": []
@@ -3010,7 +3270,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:152",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:164",
         "security": [
           {
             "bearer": []
@@ -3112,7 +3372,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:88",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:100",
         "security": [
           {
             "bearer": []
@@ -3153,7 +3413,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:100",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:112",
         "security": [
           {
             "bearer": []
@@ -3194,7 +3454,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:94",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:106",
         "security": [
           {
             "bearer": []
@@ -3235,7 +3495,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:97",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:109",
         "security": [
           {
             "bearer": []
@@ -3276,7 +3536,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:91",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:103",
         "security": [
           {
             "bearer": []
@@ -3308,7 +3568,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:111",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:123",
         "security": [
           {
             "bearer": []
@@ -3349,7 +3609,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:114",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:126",
         "security": [
           {
             "bearer": []
@@ -3390,7 +3650,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:119",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:131",
         "security": [
           {
             "bearer": []
@@ -3447,7 +3707,7 @@
             "description": "Success"
           }
         },
-        "x-source": "apps/api/src/logistics/logistics.controller.ts:172",
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:184",
         "security": [],
         "x-access": "public (no sign-in; partner webhooks are verified by signature)"
       }

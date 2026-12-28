@@ -41,6 +41,8 @@ import { EnrolmentService } from './enrolment/enrolment.service';
 import { AgentOnboardingController, CaptureController, DependantsController, GroupAdminController, MemberConsentController, MemberGroupController } from './enrolment/enrolment.controller';
 import { LabWebhookController, MemberLabController, PhysicianLabController } from './labs/lab.controller';
 import { WaitingController } from './clinical/waiting.controller';
+import { LicenceController, LicenceService } from './clinical/licence.controller';
+import { MemberQueueController, TriageController } from './clinical/triage.controller';
 import { NetworkService } from './network/network.service';
 import { DispensingPolicyService } from './network/dispensing-policy.service';
 import { DispensingPolicyController, MemberPharmacyController, NetworkController } from './network/network.controller';
@@ -64,6 +66,7 @@ export class AppModule {
         MemberLogisticsController, PrescribingController, PharmacyController, PharmacyReturnsController, OperationsController, CourierWebhookController,
         MemberTelemedicineController, PhysicianTelemedicineController, TelemedicineWebhookController, WaitingController,
         PhysicianLabController, MemberLabController, LabWebhookController, MemberGeoController,
+        LicenceController, TriageController, MemberQueueController,
         DutyController, MemberConsentController, DependantsController, AgentOnboardingController, CaptureController, MemberGroupController, GroupAdminController],
       providers: [
         { provide: ENV, useValue: opts.env },
@@ -76,7 +79,7 @@ export class AppModule {
         { provide: TELEMED, useValue: opts.telemedicine ?? telemedicineFor(opts.env) },
         { provide: GEO, useValue: opts.geo ?? (opts.env.GEO_PROVIDER === 'mapbox' ? new MapboxGeo(opts.env.MAPBOX_PUBLIC_TOKEN!) : new NullGeo()) },
         { provide: LAB, useValue: opts.lab ?? new MockLab(opts.env.LAB_MOCK_SECRET) },
-        LogisticsService, TelemedicineService, LabService, EnrolmentService,
+        LogisticsService, TelemedicineService, LabService, EnrolmentService, LicenceService,
         PaymentsService, NetworkService, DispensingPolicyService,
         NotificationService, OutboxWorker, EscalationWorker, ExpiryWorker, Scheduler,
         AuditService, FlagsService, BreakGlassService, SessionService, AuthService,

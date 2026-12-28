@@ -19,9 +19,9 @@ export class PaymentsController {
   // Matrix note (IC-09): the SDS grants members no ledger:create, so starting a contribution rides member_data:update:own.
   @Post('payments') @HttpCode(201) @RequirePermission('member_data', 'update')
   initiate(@CurrentPrincipal() p: Principal, @Body() raw: unknown) {
-    const parsed = z.object({ planCode: z.string().min(1).max(64) }).safeParse(raw);
-    if (!parsed.success) throw new BadRequestException('planCode is required');
-    return this.payments.initiate(p.userId, parsed.data.planCode);
+    const parsed = z.object({ planCode: z.string().min(1).max(64), amountKobo: z.number().int().positive().optional() }).safeParse(raw);
+    if (!parsed.success) throw new BadRequestException('planCode is required; amountKobo (if given) must be a whole number of kobo');
+    return this.payments.initiate(p.userId, parsed.data.planCode, parsed.data.amountKobo);
   }
 
   @Get('members/me/wallet') @RequirePermission('ledger', 'read')

@@ -3,7 +3,8 @@ import { Harness, bootApp, seedUser } from './helpers';
 import { SessionService } from '../src/auth/session.service';
 
 let h: Harness;
-beforeAll(async () => { h = await bootApp(); });
+// Other specs leave triage nurses on duty; with a nurse on duty, doctors only see patients the nurse has sent. Start from a quiet desk.
+beforeAll(async () => { h = await bootApp(); await h.owner.query('UPDATE duty_shifts SET ended_early_at = now() WHERE ended_early_at IS NULL'); });
 afterAll(async () => { await h.close(); });
 const http = () => request(h.app.getHttpServer());
 async function as(roles: string[], factors = ['otp', 'mfa']) {

@@ -100,5 +100,13 @@ Last updated 2026-12-21. Related: [decision-register.md](decision-register.md), 
 
 ---
 
+## Added after the owner's review
+- **Real contribution rate**: price of one day of cover, the smallest payment, and whether to offer reminders or automatic payments (needs a card-on-file or direct-debit choice with Paystack) (F-96).
+- **Trade groups**: the full names of NURTW, ACOMORAN, RTEAN, ASNAT, TRAAN, NATA, NUTMEN, AMWMF, NANTS, MAWA, NUTGTWN, and whether union membership needs its own consent (F-97).
+- **Triage rules** from the Medical Director: what makes a patient an emergency or urgent, how many doctors must be on duty, and real minutes per consultation (F-98).
+- **Doctor and nurse onboarding**: who may add staff, which licences are accepted (MDCN, NMCN), how the licence number is checked against the issuing body, indemnity cover, and whether pharmacists get the same screen (F-100).
+- **A better address source** for towns and villages the map does not know, if the owner wants one (F-101).
+- **Video**: switch the test call room to the real Daily service (`TELEMEDICINE_PROVIDER=daily`) once recording and consent rules are decided (F-102).
+
 ## What I can do without any of the above
 Mobile app shell, enrolment (agents, groups, dependants), consent module, pharmacy and physician web screens, lab-order workflow against a mock lab, notification templates, an expiry sweep, a pharmacy licence-lapse job, and API documentation. Say which you want next.
