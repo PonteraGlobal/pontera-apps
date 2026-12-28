@@ -1,0 +1,3546 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Pontera API",
+    "version": "0.1.0",
+    "description": "Generated from the controllers by scripts/gen-openapi.js. Every route is deny-by-default: x-permission names the permission-matrix cell it needs. Request bodies are validated in code and are not described here. Placeholder rules apply throughout (see docs/findings-register.md)."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "local development"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Session token from POST /api/v1/auth/otp/verify"
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/admin/ai/kill-switch": {
+      "post": {
+        "operationId": "Admin_killSwitch",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "AI kill switch: Medical Director or system admin. Takes effect on the next AI call.",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/admin/admin.controller.ts:20",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "ai_governance",
+          "action": "configure"
+        }
+      }
+    },
+    "/api/v1/admin/audit/verify": {
+      "get": {
+        "operationId": "Admin_verify",
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Compliance/DPO (audit:read:any) or system_admin (technical). Returns integrity status only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/admin/admin.controller.ts:13",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "audit",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/admin/dispensing-policies": {
+      "get": {
+        "operationId": "DispensingPolicy_list",
+        "tags": [
+          "DispensingPolicy"
+        ],
+        "summary": "List",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:89",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "system_config",
+          "action": "read"
+        }
+      },
+      "post": {
+        "operationId": "DispensingPolicy_draft",
+        "tags": [
+          "DispensingPolicy"
+        ],
+        "summary": "Draft",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:92",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "system_config",
+          "action": "create"
+        }
+      }
+    },
+    "/api/v1/admin/dispensing-policies/{version}/activate": {
+      "post": {
+        "operationId": "DispensingPolicy_activate",
+        "tags": [
+          "DispensingPolicy"
+        ],
+        "summary": "Activate",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:102",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "system_config",
+          "action": "configure"
+        }
+      }
+    },
+    "/api/v1/admin/dispensing-policies/{version}/approve": {
+      "post": {
+        "operationId": "DispensingPolicy_approve",
+        "tags": [
+          "DispensingPolicy"
+        ],
+        "summary": "Approve",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:99",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/device/bind": {
+      "post": {
+        "operationId": "Auth_bindDevice",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Bind device",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:49",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "Auth_logout",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Logout",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:61",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/mfa/enrol": {
+      "post": {
+        "operationId": "Auth_enrolMfa",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Enrol mfa",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:41",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/mfa/verify": {
+      "post": {
+        "operationId": "Auth_verifyMfa",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Verify mfa",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:44",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/otp/request": {
+      "post": {
+        "operationId": "Auth_requestOtp",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Request otp",
+        "parameters": [],
+        "responses": {
+          "202": {
+            "description": "Success"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:19",
+        "security": [],
+        "x-access": "public (no sign-in; partner webhooks are verified by signature)"
+      }
+    },
+    "/api/v1/auth/otp/verify": {
+      "post": {
+        "operationId": "Auth_verifyOtp",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Verify otp",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:25",
+        "security": [],
+        "x-access": "public (no sign-in; partner webhooks are verified by signature)"
+      }
+    },
+    "/api/v1/auth/pin/set": {
+      "post": {
+        "operationId": "Auth_setPin",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Set pin",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:31",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/pin/verify": {
+      "post": {
+        "operationId": "Auth_verifyPin",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Verify pin",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:36",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/role/switch": {
+      "post": {
+        "operationId": "Auth_switchRole",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Switch role",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:55",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/clinical/approvals": {
+      "get": {
+        "operationId": "Prescribing_approvals",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Approvals",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:66",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/clinical/consultations": {
+      "post": {
+        "operationId": "Prescribing_start",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Start",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:51",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      },
+      "get": {
+        "operationId": "Prescribing_openConsultations",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Open consultations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:60",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "read",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/consultations/{id}/complete": {
+      "post": {
+        "operationId": "Prescribing_complete",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Complete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:54",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/consultations/{id}/join": {
+      "post": {
+        "operationId": "PhysicianTelemedicine_join",
+        "tags": [
+          "PhysicianTelemedicine"
+        ],
+        "summary": "Join",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/telemedicine/telemedicine.controller.ts:35",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/consultations/{id}/lab-orders": {
+      "post": {
+        "operationId": "PhysicianLab_order",
+        "tags": [
+          "PhysicianLab"
+        ],
+        "summary": "Order",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/labs/lab.controller.ts:22",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/consultations/{id}/prescriptions": {
+      "post": {
+        "operationId": "Prescribing_issue",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Issue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:57",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/consultations/{id}/session": {
+      "post": {
+        "operationId": "PhysicianTelemedicine_open",
+        "tags": [
+          "PhysicianTelemedicine"
+        ],
+        "summary": "Open",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/telemedicine/telemedicine.controller.ts:29",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/duty/end": {
+      "post": {
+        "operationId": "Duty_end",
+        "tags": [
+          "Duty"
+        ],
+        "summary": "End",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/duty/duty.controller.ts:47",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/clinical/duty/me": {
+      "get": {
+        "operationId": "Duty_mine",
+        "tags": [
+          "Duty"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/duty/duty.controller.ts:24",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/clinical/duty/roster": {
+      "get": {
+        "operationId": "Duty_roster",
+        "tags": [
+          "Duty"
+        ],
+        "summary": "The Medical Director sees who is on duty now (masked phone).",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/duty/duty.controller.ts:58",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/clinical/duty/start": {
+      "post": {
+        "operationId": "Duty_start",
+        "tags": [
+          "Duty"
+        ],
+        "summary": "Start",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/duty/duty.controller.ts:34",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/clinical/lab-catalogue": {
+      "get": {
+        "operationId": "PhysicianLab_catalogue",
+        "tags": [
+          "PhysicianLab"
+        ],
+        "summary": "Catalogue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/labs/lab.controller.ts:19",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "read",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/lab-orders": {
+      "get": {
+        "operationId": "PhysicianLab_list",
+        "tags": [
+          "PhysicianLab"
+        ],
+        "summary": "List",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/labs/lab.controller.ts:28",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "read",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/lab-orders/{id}": {
+      "get": {
+        "operationId": "PhysicianLab_detail",
+        "tags": [
+          "PhysicianLab"
+        ],
+        "summary": "Detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/labs/lab.controller.ts:31",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "read",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/lab-orders/{id}/mock-result": {
+      "post": {
+        "operationId": "PhysicianLab_mock",
+        "tags": [
+          "PhysicianLab"
+        ],
+        "summary": "DEVELOPMENT ONLY (mock lab).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/labs/lab.controller.ts:38",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/lab-orders/{id}/release": {
+      "post": {
+        "operationId": "PhysicianLab_release",
+        "tags": [
+          "PhysicianLab"
+        ],
+        "summary": "Release",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/labs/lab.controller.ts:34",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/prescriptions": {
+      "get": {
+        "operationId": "Prescribing_mine",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:69",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "read",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/prescriptions/{id}/cancel": {
+      "post": {
+        "operationId": "Prescribing_cancel",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:75",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/prescriptions/{id}/reroute": {
+      "post": {
+        "operationId": "Prescribing_reroute",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Reroute",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:72",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "create",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/clinical/prescriptions/{id}/second-approve": {
+      "post": {
+        "operationId": "Prescribing_secondApprove",
+        "tags": [
+          "Prescribing"
+        ],
+        "summary": "Second approve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:79",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/clinical/red-flags": {
+      "get": {
+        "operationId": "Queue_list",
+        "tags": [
+          "Queue"
+        ],
+        "summary": "List never includes complaint text: open items first, most urgent deadline first.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/queue.controller.ts:30",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/clinical/red-flags/{id}": {
+      "get": {
+        "operationId": "Queue_detail",
+        "tags": [
+          "Queue"
+        ],
+        "summary": "Reading the member's words is a clinical access: written to the audit log with clinical retention.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/queue.controller.ts:45",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/clinical/red-flags/{id}/acknowledge": {
+      "post": {
+        "operationId": "Queue_acknowledge",
+        "tags": [
+          "Queue"
+        ],
+        "summary": "Acknowledge",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/queue.controller.ts:68",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/clinical/waiting": {
+      "get": {
+        "operationId": "Waiting_list",
+        "tags": [
+          "Waiting"
+        ],
+        "summary": "List",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/waiting.controller.ts:20",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/clinical/waiting/{id}": {
+      "get": {
+        "operationId": "Waiting_detail",
+        "tags": [
+          "Waiting"
+        ],
+        "summary": "Detail",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/waiting.controller.ts:27",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/enrolment/agent-applications": {
+      "post": {
+        "operationId": "AgentOnboarding_apply",
+        "tags": [
+          "AgentOnboarding"
+        ],
+        "summary": "Apply",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:62",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      },
+      "get": {
+        "operationId": "AgentOnboarding_queue",
+        "tags": [
+          "AgentOnboarding"
+        ],
+        "summary": "Queue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:75",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "approve"
+        }
+      }
+    },
+    "/api/v1/enrolment/agent-applications/{userId}/decision": {
+      "post": {
+        "operationId": "AgentOnboarding_decide",
+        "tags": [
+          "AgentOnboarding"
+        ],
+        "summary": "Decide",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:82",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "approve"
+        }
+      }
+    },
+    "/api/v1/enrolment/batch": {
+      "post": {
+        "operationId": "Capture_batch",
+        "tags": [
+          "Capture"
+        ],
+        "summary": "Batch",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:106",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "create"
+        }
+      },
+      "get": {
+        "operationId": "Capture_mine",
+        "tags": [
+          "Capture"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:116",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/enrolment/me/agent": {
+      "get": {
+        "operationId": "AgentOnboarding_mine",
+        "tags": [
+          "AgentOnboarding"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:72",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/enrolment/wording": {
+      "get": {
+        "operationId": "Capture_wording",
+        "tags": [
+          "Capture"
+        ],
+        "summary": "The wording an agent must show or read out. The same version has to come back with each captured consent.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:100",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "consent",
+          "action": "create"
+        }
+      }
+    },
+    "/api/v1/finance/payments/held": {
+      "get": {
+        "operationId": "Payments_held",
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Held",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/payments/payments.controller.ts:30",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "ledger",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/groups": {
+      "post": {
+        "operationId": "GroupAdmin_create",
+        "tags": [
+          "GroupAdmin"
+        ],
+        "summary": "Any member can start a group (placeholder rule, F-86); starting one adds the group administrator role to their account.",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:158",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      },
+      "get": {
+        "operationId": "GroupAdmin_mine",
+        "tags": [
+          "GroupAdmin"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:168",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/groups/members/{membershipId}": {
+      "delete": {
+        "operationId": "GroupAdmin_remove",
+        "tags": [
+          "GroupAdmin"
+        ],
+        "summary": "Remove",
+        "parameters": [
+          {
+            "name": "membershipId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:188",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/groups/{id}/invitations": {
+      "post": {
+        "operationId": "GroupAdmin_invite",
+        "tags": [
+          "GroupAdmin"
+        ],
+        "summary": "Invite",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:171",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "create"
+        }
+      }
+    },
+    "/api/v1/groups/{id}/roster": {
+      "get": {
+        "operationId": "GroupAdmin_roster",
+        "tags": [
+          "GroupAdmin"
+        ],
+        "summary": "Roster",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:182",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/intakes": {
+      "post": {
+        "operationId": "Intake_create",
+        "tags": [
+          "Intake"
+        ],
+        "summary": "Create",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/intake.controller.ts:29",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "create"
+        }
+      },
+      "get": {
+        "operationId": "Intake_mine",
+        "tags": [
+          "Intake"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/intake.controller.ts:70",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "operationId": "Members_me",
+        "tags": [
+          "Members"
+        ],
+        "summary": "Who am I, which roles, and what each role still needs before it can be used.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/members/members.controller.ts:26",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/members/me/address/lookup": {
+      "post": {
+        "operationId": "MemberGeo_lookup",
+        "tags": [
+          "MemberGeo"
+        ],
+        "summary": "The member asks to find their address on a map. The text they typed is sent to the maps provider; nothing else is.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/geo/geo.controller.ts:17",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/consents": {
+      "get": {
+        "operationId": "MemberConsent_list",
+        "tags": [
+          "MemberConsent"
+        ],
+        "summary": "List",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:15",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "consent",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/consents/{purpose}": {
+      "put": {
+        "operationId": "MemberConsent_set",
+        "tags": [
+          "MemberConsent"
+        ],
+        "summary": "Set",
+        "parameters": [
+          {
+            "name": "purpose",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:22",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "consent",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/consultations": {
+      "get": {
+        "operationId": "MemberTelemedicine_open",
+        "tags": [
+          "MemberTelemedicine"
+        ],
+        "summary": "Open",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/telemedicine/telemedicine.controller.ts:18",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/consultations/{id}/join": {
+      "post": {
+        "operationId": "MemberTelemedicine_join",
+        "tags": [
+          "MemberTelemedicine"
+        ],
+        "summary": "Join",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/telemedicine/telemedicine.controller.ts:21",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/cover": {
+      "get": {
+        "operationId": "Members_cover",
+        "tags": [
+          "Members"
+        ],
+        "summary": "A member's own cover status, computed by the deterministic rules engine for today (Lagos).",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/members/members.controller.ts:37",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/deliveries/{id}/mock-courier": {
+      "post": {
+        "operationId": "MemberLogistics_mockCourier",
+        "tags": [
+          "MemberLogistics"
+        ],
+        "summary": "DEVELOPMENT ONLY (mock courier): the member plays the rider; the event goes through the signed webhook path.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:39",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/dependants": {
+      "get": {
+        "operationId": "Dependants_list",
+        "tags": [
+          "Dependants"
+        ],
+        "summary": "List",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:36",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      },
+      "post": {
+        "operationId": "Dependants_add",
+        "tags": [
+          "Dependants"
+        ],
+        "summary": "Add",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:42",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/dependants/{id}": {
+      "delete": {
+        "operationId": "Dependants_remove",
+        "tags": [
+          "Dependants"
+        ],
+        "summary": "Remove",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:50",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/group-invitations": {
+      "get": {
+        "operationId": "MemberGroup_list",
+        "tags": [
+          "MemberGroup"
+        ],
+        "summary": "List",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:128",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/group-invitations/{id}/accept": {
+      "post": {
+        "operationId": "MemberGroup_accept",
+        "tags": [
+          "MemberGroup"
+        ],
+        "summary": "Accept",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:131",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/group-invitations/{id}/decline": {
+      "post": {
+        "operationId": "MemberGroup_decline",
+        "tags": [
+          "MemberGroup"
+        ],
+        "summary": "Decline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:138",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/group-memberships/{id}/leave": {
+      "post": {
+        "operationId": "MemberGroup_leave",
+        "tags": [
+          "MemberGroup"
+        ],
+        "summary": "Leave",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/enrolment/enrolment.controller.ts:145",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/lab-results": {
+      "get": {
+        "operationId": "MemberLab_mine",
+        "tags": [
+          "MemberLab"
+        ],
+        "summary": "Mine",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/labs/lab.controller.ts:48",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/pharmacies/nearby": {
+      "get": {
+        "operationId": "MemberPharmacy_nearby",
+        "tags": [
+          "MemberPharmacy"
+        ],
+        "summary": "Nearby",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:76",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/preferred-pharmacy": {
+      "get": {
+        "operationId": "MemberPharmacy_get",
+        "tags": [
+          "MemberPharmacy"
+        ],
+        "summary": "Get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:68",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      },
+      "put": {
+        "operationId": "MemberPharmacy_set",
+        "tags": [
+          "MemberPharmacy"
+        ],
+        "summary": "Set",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:71",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/prescriptions": {
+      "get": {
+        "operationId": "MemberLogistics_prescriptions",
+        "tags": [
+          "MemberLogistics"
+        ],
+        "summary": "Prescriptions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:35",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/members/me/profile": {
+      "get": {
+        "operationId": "MemberLogistics_profile",
+        "tags": [
+          "MemberLogistics"
+        ],
+        "summary": "Profile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:23",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      },
+      "put": {
+        "operationId": "MemberLogistics_setProfile",
+        "tags": [
+          "MemberLogistics"
+        ],
+        "summary": "Set profile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:26",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/members/me/wallet": {
+      "get": {
+        "operationId": "Payments_wallet",
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Wallet",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/payments/payments.controller.ts:27",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "ledger",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/network/pharmacies": {
+      "post": {
+        "operationId": "Network_apply",
+        "tags": [
+          "Network"
+        ],
+        "summary": "Apply",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:26",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "provider_network",
+          "action": "create"
+        }
+      },
+      "get": {
+        "operationId": "Network_list",
+        "tags": [
+          "Network"
+        ],
+        "summary": "List",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:29",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "provider_network",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/network/pharmacies/{id}/agreement": {
+      "post": {
+        "operationId": "Network_agreement",
+        "tags": [
+          "Network"
+        ],
+        "summary": "Agreement",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:45",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "provider_network",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/network/pharmacies/{id}/controlled-authorisation": {
+      "post": {
+        "operationId": "Network_controlled",
+        "tags": [
+          "Network"
+        ],
+        "summary": "Controlled",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:38",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "provider_network",
+          "action": "approve"
+        }
+      }
+    },
+    "/api/v1/network/pharmacies/{id}/reactivate": {
+      "post": {
+        "operationId": "Network_reactivate",
+        "tags": [
+          "Network"
+        ],
+        "summary": "Reactivate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:57",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "provider_network",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/network/pharmacies/{id}/suspend": {
+      "post": {
+        "operationId": "Network_suspend",
+        "tags": [
+          "Network"
+        ],
+        "summary": "Suspend",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:52",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "provider_network",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/network/pharmacies/{id}/verify-credentials": {
+      "post": {
+        "operationId": "Network_verify",
+        "tags": [
+          "Network"
+        ],
+        "summary": "Verify",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/network/network.controller.ts:32",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "provider_network",
+          "action": "approve"
+        }
+      }
+    },
+    "/api/v1/operations/deliveries": {
+      "get": {
+        "operationId": "Operations_deliveries",
+        "tags": [
+          "Operations"
+        ],
+        "summary": "No names, addresses, medicines or codes: status and timing only.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:139",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "delivery",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/operations/deliveries/{id}/retry": {
+      "post": {
+        "operationId": "Operations_retry",
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Try a failed delivery again.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:146",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "delivery",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/operations/deliveries/{id}/to-collection": {
+      "post": {
+        "operationId": "Operations_toCollection",
+        "tags": [
+          "Operations"
+        ],
+        "summary": "Give up on delivery and let the member collect from the pharmacy.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:152",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "delivery",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/payments": {
+      "post": {
+        "operationId": "Payments_initiate",
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Initiate",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/payments/payments.controller.ts:20",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/payments/{reference}/mock-complete": {
+      "post": {
+        "operationId": "Payments_mockComplete",
+        "tags": [
+          "Payments"
+        ],
+        "summary": "DEVELOPMENT ONLY. Stands in for the customer paying on the provider's page: builds a success event for the member's\r\nown intent and runs it through the same signed webhook handler. 404 unless the mock provider is active and not production.",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/payments/payments.controller.ts:41",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
+    "/api/v1/pharmacy/prescriptions": {
+      "get": {
+        "operationId": "Pharmacy_queue",
+        "tags": [
+          "Pharmacy"
+        ],
+        "summary": "Queue",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:88",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "read",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/pharmacy/prescriptions/{id}/collect": {
+      "post": {
+        "operationId": "Pharmacy_collect",
+        "tags": [
+          "Pharmacy"
+        ],
+        "summary": "Collect",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:100",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "dispense",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/pharmacy/prescriptions/{id}/decline": {
+      "post": {
+        "operationId": "Pharmacy_decline",
+        "tags": [
+          "Pharmacy"
+        ],
+        "summary": "Decline",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:94",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "dispense",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/pharmacy/prescriptions/{id}/dispense": {
+      "post": {
+        "operationId": "Pharmacy_dispense",
+        "tags": [
+          "Pharmacy"
+        ],
+        "summary": "Dispense",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:97",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "dispense",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/pharmacy/prescriptions/{id}/verify": {
+      "post": {
+        "operationId": "Pharmacy_verify",
+        "tags": [
+          "Pharmacy"
+        ],
+        "summary": "Verify",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:91",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "dispense",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/pharmacy/returns": {
+      "get": {
+        "operationId": "PharmacyReturns_list",
+        "tags": [
+          "PharmacyReturns"
+        ],
+        "summary": "List",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:111",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "read",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/pharmacy/returns/{id}/receive": {
+      "post": {
+        "operationId": "PharmacyReturns_receive",
+        "tags": [
+          "PharmacyReturns"
+        ],
+        "summary": "Receive",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:114",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "dispense",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/pharmacy/returns/{id}/resolve": {
+      "post": {
+        "operationId": "PharmacyReturns_resolve",
+        "tags": [
+          "PharmacyReturns"
+        ],
+        "summary": "Resolve",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:119",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "prescription",
+          "action": "dispense",
+          "options": "{ clinical: true }"
+        }
+      }
+    },
+    "/api/v1/plans": {
+      "get": {
+        "operationId": "Payments_plans",
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Plans",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/payments/payments.controller.ts:16",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "read"
+        }
+      }
+    },
+    "/api/v1/webhooks/courier": {
+      "post": {
+        "operationId": "CourierWebhook_receive",
+        "tags": [
+          "CourierWebhook"
+        ],
+        "summary": "Receive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "x-source": "apps/api/src/logistics/logistics.controller.ts:172",
+        "security": [],
+        "x-access": "public (no sign-in; partner webhooks are verified by signature)"
+      }
+    },
+    "/api/v1/webhooks/lab": {
+      "post": {
+        "operationId": "LabWebhook_receive",
+        "tags": [
+          "LabWebhook"
+        ],
+        "summary": "Receive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "x-source": "apps/api/src/labs/lab.controller.ts:56",
+        "security": [],
+        "x-access": "public (no sign-in; partner webhooks are verified by signature)"
+      }
+    },
+    "/api/v1/webhooks/payments": {
+      "post": {
+        "operationId": "Webhooks_receive",
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Receive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "x-source": "apps/api/src/payments/payments.controller.ts:59",
+        "security": [],
+        "x-access": "public (no sign-in; partner webhooks are verified by signature)"
+      }
+    },
+    "/api/v1/webhooks/telemedicine": {
+      "post": {
+        "operationId": "TelemedicineWebhook_receive",
+        "tags": [
+          "TelemedicineWebhook"
+        ],
+        "summary": "Receive",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "x-source": "apps/api/src/telemedicine/telemedicine.controller.ts:44",
+        "security": [],
+        "x-access": "public (no sign-in; partner webhooks are verified by signature)"
+      }
+    },
+    "/health/live": {
+      "get": {
+        "operationId": "Health_live",
+        "tags": [
+          "Health"
+        ],
+        "summary": "Live",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "x-source": "apps/api/src/health/health.controller.ts:11",
+        "security": [],
+        "x-access": "public (no sign-in; partner webhooks are verified by signature)"
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "Health_ready",
+        "tags": [
+          "Health"
+        ],
+        "summary": "Ready",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "x-source": "apps/api/src/health/health.controller.ts:14",
+        "security": [],
+        "x-access": "public (no sign-in; partner webhooks are verified by signature)"
+      }
+    }
+  }
+}

@@ -11,7 +11,7 @@ Statuses: Not Started, In Progress, Blocked, Under Review, Completed. Last updat
 | 2 Lock business rules | Phase 0 | Blocked | D-03, D-13, D-01. Engineering will not invent values. |
 | 3 Confirm vendors | Phase 0 | Blocked | No accounts/credentials. Adapter structure only. |
 | 4 Clinical/privacy/AI approval | Phase 0 | Blocked | Medical Director, DPO, counsel (D-04, D-07, D-15, D-16). |
-| **5 Platform foundation** | M1 | **In Progress** (core done, see below) | Remaining: native phone app (agent offline capture now works as an installable web app, F-94), design system, IaC (D-06), Redis/BullMQ wiring, OpenAPI, hardware-key MFA, CI first run |
+| **5 Platform foundation** | M1 | **In Progress** (core done, see below) | Remaining: native phone app (agent offline capture now works as an installable web app, F-94), design system, IaC (D-06), Redis/BullMQ wiring, hardware-key MFA, CI first run |
 | 6 to 12 | M2 to M7 | Not Started | Depend on Step 5 gate |
 
 ## Step 5 modules
