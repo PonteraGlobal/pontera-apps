@@ -9,7 +9,7 @@ import { TEMPLATES } from '../src/notify/templates';
 
 let h: Harness;
 const sms = new FakeChannel('sms', true);
-beforeAll(async () => { h = await bootApp({ channels: [sms] }); });
+beforeAll(async () => { h = await bootApp({ channels: [sms] }); await h.owner.query('UPDATE duty_shifts SET ended_early_at = now() WHERE ended_early_at IS NULL'); await h.owner.query("UPDATE outbox_events SET processed_at = now() WHERE processed_at IS NULL").catch(() => undefined); });
 afterAll(async () => { await h.close(); });
 const http = () => request(h.app.getHttpServer());
 const outbox = () => h.app.get(OutboxWorker);

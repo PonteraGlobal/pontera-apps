@@ -110,3 +110,8 @@ Last updated 2026-12-21. Related: [decision-register.md](decision-register.md), 
 
 ## What I can do without any of the above
 Mobile app shell, enrolment (agents, groups, dependants), consent module, pharmacy and physician web screens, lab-order workflow against a mock lab, notification templates, an expiry sweep, a pharmacy licence-lapse job, and API documentation. Say which you want next.
+
+## Added with the reminders and planned shifts
+- Wording and timing of the cover-due text (currently: the day before cover ends, then once per period for up to 30 days) and of the address chase (once after 24 hours).
+- Who may set a duty rota for others (today each clinician plans their own shifts).
+- Whether members should be charged automatically (needs a Paystack card-on-file decision and card-saving consent).

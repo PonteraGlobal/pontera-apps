@@ -747,6 +747,37 @@
         }
       }
     },
+    "/api/v1/clinical/duty/cancel-planned": {
+      "post": {
+        "operationId": "Duty_cancelPlanned",
+        "tags": [
+          "Duty"
+        ],
+        "summary": "Cancel planned",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/duty/duty.controller.ts:66",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "update"
+        }
+      }
+    },
     "/api/v1/clinical/duty/end": {
       "post": {
         "operationId": "Duty_end",
@@ -766,7 +797,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/duty/duty.controller.ts:49",
+        "x-source": "apps/api/src/duty/duty.controller.ts:80",
         "security": [
           {
             "bearer": []
@@ -797,7 +828,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/duty/duty.controller.ts:25",
+        "x-source": "apps/api/src/duty/duty.controller.ts:27",
         "security": [
           {
             "bearer": []
@@ -828,7 +859,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/duty/duty.controller.ts:60",
+        "x-source": "apps/api/src/duty/duty.controller.ts:91",
         "security": [
           {
             "bearer": []
@@ -859,7 +890,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/duty/duty.controller.ts:35",
+        "x-source": "apps/api/src/duty/duty.controller.ts:38",
         "security": [
           {
             "bearer": []

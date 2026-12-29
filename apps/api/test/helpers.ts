@@ -39,6 +39,10 @@ export async function bootApp(extra?: { controllers?: unknown[]; channels?: Chan
   const app = mod.createNestApplication({ rawBody: true });
   await app.init();
   const owner = new Pool({ connectionString: OWNER_URL, max: 2 });
+  // Each spec file generates its own random encryption keys, so people and queued messages left by an earlier spec cannot be read
+  // here. Clear them so a spec only ever sees its own staff on duty and its own pending messages (this was the intermittent flake, F-95).
+  await owner.query('UPDATE duty_shifts SET ended_early_at = now() WHERE ended_early_at IS NULL');
+  await owner.query('UPDATE outbox_events SET processed_at = now() WHERE processed_at IS NULL AND dead_at IS NULL');
   return { app, sms, db, owner, close: async () => { await app.close(); await db.close(); await owner.end(); } };
 }
 

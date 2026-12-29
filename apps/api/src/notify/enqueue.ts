@@ -4,7 +4,7 @@ import { TemplateKey } from './templates';
 
 export type Audience =
   | { kind: 'roles'; roles: Role[] }
-  | { kind: 'pharmacy_staff' | 'rx_member' | 'delivery_member' | 'consultation_member' | 'lab_physician' | 'lab_member'; id: string };
+  | { kind: 'pharmacy_staff' | 'member' | 'rx_member' | 'delivery_member' | 'consultation_member' | 'lab_physician' | 'lab_member'; id: string };
 
 /**
  * Queue a notification in the SAME transaction as the change that caused it (transactional outbox), so it is sent

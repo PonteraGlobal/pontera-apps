@@ -437,8 +437,8 @@ export function FinanceConsole({ token }: { token: string }) {
 
 // ------------------------------------------------------------------ duty roster
 export function DutyCard({ token }: { token: string }) {
-  const st = useFeed<{ onDuty: boolean; until: string | null }>(token, '/api/v1/clinical/duty/me', 30000);
-  const [hours, setHours] = useState(8); const [error, setError] = useState('');
+  const st = useFeed<{ onDuty: boolean; until: string | null; upcoming?: { id: string; from: string; until: string }[] }>(token, '/api/v1/clinical/duty/me', 30000);
+  const [hours, setHours] = useState(8); const [planAt, setPlanAt] = useState(''); const [error, setError] = useState('');
   async function call(path: string, body?: unknown) { setError(''); try { await api(`/api/v1/clinical/duty/${path}`, { method: 'POST', token, body }); await st.refresh(); } catch (e) { setError((e as Error).message); } }
   return (
     <section className="card" aria-labelledby="duty-h"><h2 id="duty-h">Your duty {st.data?.onDuty && <Pill>on duty until {when(st.data.until!)}</Pill>}</h2>
@@ -450,6 +450,14 @@ export function DutyCard({ token }: { token: string }) {
         <button onClick={() => call('start', { hours })}>{st.data?.onDuty ? 'Change my shift' : 'Go on duty'}</button>
         {st.data?.onDuty && <button className="secondary" onClick={() => call('end')}>Finish duty now</button>}
       </div>
+      <div className="row" style={{ marginTop: 10 }}>
+        <label htmlFor="duty-plan" style={{ margin: 0 }}>Plan a shift ahead (up to 14 days) — starts</label>
+        <input id="duty-plan" type="datetime-local" value={planAt} onChange={(e) => setPlanAt(e.target.value)} style={{ width: 'auto' }} />
+        <button className="secondary" disabled={!planAt} onClick={async () => { await call('start', { hours, startsAt: new Date(planAt).toISOString() }); setPlanAt(''); }}>Plan this shift ({hours} hours)</button>
+      </div>
+      {st.data?.upcoming?.map((u) => (
+        <p key={u.id} className="muted">Planned: {when(u.from)} to {when(u.until)} <button className="secondary" onClick={() => call('cancel-planned', { id: u.id })}>Cancel</button></p>
+      ))}
     </section>
   );
 }

@@ -23,6 +23,7 @@ import { OutboxWorker } from './workers/outbox.worker';
 import { EscalationWorker } from './workers/escalation.worker';
 import { Scheduler } from './workers/scheduler';
 import { ExpiryWorker } from './workers/expiry.worker';
+import { ReminderWorker } from './workers/reminder.worker';
 import { MockProvider, PaymentProvider, PaystackProvider } from './payments/provider';
 import { PaymentsService } from './payments/payments.service';
 import { PaymentsController, WebhooksController } from './payments/payments.controller';
@@ -81,13 +82,13 @@ export class AppModule {
         { provide: LAB, useValue: opts.lab ?? new MockLab(opts.env.LAB_MOCK_SECRET) },
         LogisticsService, TelemedicineService, LabService, EnrolmentService, LicenceService,
         PaymentsService, NetworkService, DispensingPolicyService,
-        NotificationService, OutboxWorker, EscalationWorker, ExpiryWorker, Scheduler,
+        NotificationService, OutboxWorker, EscalationWorker, ExpiryWorker, ReminderWorker, Scheduler,
         AuditService, FlagsService, BreakGlassService, SessionService, AuthService,
         // Order matters: authenticate first, then authorise. Both are global (deny by default).
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },
       ],
-      exports: [DB, ExpiryWorker, LogisticsService, NetworkService, DispensingPolicyService, NotificationService, OutboxWorker, EscalationWorker, Scheduler, AuditService, FlagsService, BreakGlassService, SessionService, AuthService],
+      exports: [DB, ExpiryWorker, ReminderWorker, LogisticsService, NetworkService, DispensingPolicyService, NotificationService, OutboxWorker, EscalationWorker, Scheduler, AuditService, FlagsService, BreakGlassService, SessionService, AuthService],
     };
   }
 }

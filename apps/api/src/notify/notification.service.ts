@@ -13,7 +13,7 @@ import { Audience } from './enqueue';
 /** Roles that keep a duty roster (migration 016). */
 const DUTY_ROLES: Role[] = ['triage_nurse', 'physician'];
 
-const MEMBER_AUDIENCES = new Set(['rx_member', 'delivery_member', 'consultation_member', 'lab_member']);
+const MEMBER_AUDIENCES = new Set(['member', 'rx_member', 'delivery_member', 'consultation_member', 'lab_member']);
 
 export interface NotifyResult { recipients: number; delivered: number; failed: number }
 
