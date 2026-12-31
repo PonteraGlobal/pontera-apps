@@ -219,13 +219,37 @@ function ProfileSummary({ profile, onEdit }: { profile: Profile; onEdit: () => v
 
 // ------------------------------------------------------------------ care: queue, consultation, describing the problem
 function CarePage({ token }: { token: string }) {
-  return (<><QueueCard token={token} /><ConsultationCard token={token} /><ConsentGate token={token}><IntakeCard token={token} /></ConsentGate></>);
+  const feed = useFeed<Queue>(token, '/api/v1/members/me/queue', 5000);
+  const [sent, setSent] = useState<IntakeResult | null>(null);
+  const q = feed.data;
+  const idle = !q || q.state === 'none';
+  // Order of the page: the complaint form first; once it is sent only the queue; the join button appears only when the doctor starts.
+  if (q && q.state !== 'none' && sent) return (<><SentNotice result={sent} /><QueueCard q={q} /><ConsultationCard token={token} /></>);
+  if (q && q.state !== 'none') return (<><QueueCard q={q} /><ConsultationCard token={token} /></>);
+  return (<>
+    {sent && <SentNotice result={sent} />}
+    {idle && !sent && <ConsentGate token={token}><IntakeCard token={token} onSent={(r) => { setSent(r); void feed.refresh(); }} /></ConsentGate>}
+    {sent && !q && <p className="muted">Checking your place in the queue…</p>}
+    {sent && q?.state === 'none' && <section className="card"><p>Your complaint has been received. Your place in the queue will show here in a moment.</p><button className="secondary" onClick={() => void feed.refresh()}>Check again</button></section>}
+  </>);
 }
 
-function QueueCard({ token }: { token: string }) {
-  const q = useFeed<Queue>(token, '/api/v1/members/me/queue', 5000).data;
-  if (!q || q.state === 'none') return null;
-  if (q.state === 'with_doctor') return <section className="card" role="status"><h2>A doctor is with you</h2><p>Open "Your consultation" below to join.</p></section>;
+function SentNotice({ result }: { result: IntakeResult }) {
+  return (
+    <section className="card" aria-live="polite">
+      <h2>Your complaint has been sent</h2>
+      <div className={result.redFlag ? 'emergency' : 'note'} role={result.redFlag ? 'alert' : 'status'}>
+        {result.redFlag && <p><strong>{result.redFlagLabels.join(', ')}</strong></p>}
+        <p>{result.guidance}</p>
+      </div>
+      <p>{result.message}</p>
+    </section>
+  );
+}
+
+function QueueCard({ q }: { q: Queue }) {
+  if (q.state === 'none') return null;
+  if (q.state === 'with_doctor') return <section className="card" role="status"><h2>It is your turn</h2><p>A doctor is ready to see you. The button to join appears below as soon as the doctor starts.</p></section>;
   const ahead = q.ahead ?? 0;
   return (
     <section className="card" aria-labelledby="qc-h" aria-live="polite">
@@ -257,15 +281,15 @@ function ConsultationCard({ token }: { token: string }) {
       if (r.live) window.open(r.url, '_blank', 'noopener,noreferrer'); else setRoom(id);
     } catch (err) { setError((err as Error).message); }
   }
-  if (items.length === 0 && !error) return null;
+  const ready = items.filter((c) => c.state !== 'none').slice(0, 1);   // only a consultation the doctor has started, and only the newest
+  if (ready.length === 0 && !error) return null;
   return (
     <section className="card" aria-labelledby="consult-h">
       <h2 id="consult-h">Your consultation</h2>
       <Err text={error} />
-      {items.map((c) => (
+      {ready.map((c) => (
         <div key={c.id}>
           {room === c.id ? <CallRoom who="You" other="Your doctor" onLeave={() => setRoom(null)} />
-            : c.state === 'none' ? <p>A doctor has picked up your request and will start your {c.channel === 'voice' ? 'call' : 'consultation'} shortly.</p>
             : <button onClick={() => join(c.id)}>Join your {c.channel === 'voice' ? 'voice call' : 'video consultation'}</button>}
         </div>
       ))}
@@ -288,33 +312,67 @@ export function CallRoom({ who, other, onLeave }: { who: string; other: string; 
 }
 
 type IntakeResult = { status: string; redFlag: boolean; redFlagLabels: string[]; guidance: string; message: string; rules: { version: string; status: string; signOff: string } };
-function IntakeCard({ token }: { token: string }) {
-  const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [result, setResult] = useState<IntakeResult | null>(null);
+
+const ONSET = ['Today', '1 to 3 days ago', '4 to 7 days ago', '1 to 4 weeks ago', 'More than a month ago'];
+const COURSE = ['Getting worse', 'About the same', 'Getting better', 'Comes and goes'];
+const SEVERITY = ['Mild (I can do my normal things)', 'Moderate (it is slowing me down)', 'Severe (I cannot do my normal things)'];
+const SYMPTOMS = ['Fever or chills', 'Headache', 'Cough', 'Sore throat', 'Body pain or aches', 'Tiredness', 'Dizziness', 'Nausea or vomiting', 'Diarrhoea', 'Stomach pain', 'Loss of appetite', 'Skin rash or itching', 'Pain when passing urine', 'Swelling', 'Trouble sleeping', 'Feeling very stressed or low'];
+
+/** Builds the written summary the nurse and doctor read. Only things the patient reported are listed, never guesses. */
+export function composeComplaint(f: { main: string; onset: string; course: string; severity: string; symptoms: string[]; tried: string; history: string; story: string; wish: string }): string {
+  const line = (k: string, v: string) => (v.trim() ? `${k}: ${v.trim()}` : '');
+  return [
+    line('Main concern', f.main), line('Started', f.onset), line('Since then', f.course), line('How strong', f.severity),
+    line('Also have', f.symptoms.join(', ')), line('Already tried / medicines taken', f.tried), line('Known conditions, allergies or pregnancy', f.history),
+    line('In my own words', f.story), line('What I would like from the doctor', f.wish),
+  ].filter(Boolean).join('\n');
+}
+
+function IntakeCard({ token, onSent }: { token: string; onSent: (r: IntakeResult) => void }) {
+  const empty = { main: '', onset: '', course: '', severity: '', symptoms: [] as string[], tried: '', history: '', story: '', wish: '' };
+  const [f, setF] = useState(empty); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [preview, setPreview] = useState(false);
+  const set = <K extends keyof typeof empty>(k: K, v: (typeof empty)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const text = composeComplaint(f);
+  const ready = f.main.trim().length >= 3 && !!f.onset && !!f.severity;
+  const toggle = (x: string) => set('symptoms', f.symptoms.includes(x) ? f.symptoms.filter((y) => y !== x) : [...f.symptoms, x]);
   async function submit(e: FormEvent) {
-    e.preventDefault(); setBusy(true); setError(''); setResult(null);
-    try { setResult(await api<IntakeResult>('/api/v1/intakes', { method: 'POST', token, body: { complaint: text } })); setText(''); }
+    e.preventDefault(); setBusy(true); setError('');
+    try { onSent(await api<IntakeResult>('/api/v1/intakes', { method: 'POST', token, body: { complaint: text } })); }
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
+  const choice = (label: string, options: string[], value: string, on: (v: string) => void) => (
+    <fieldset className="chips"><legend>{label}</legend>
+      {options.map((o) => <label key={o} className={`chip${value === o ? ' on' : ''}`}><input type="radio" name={label} checked={value === o} onChange={() => on(o)} /> {o}</label>)}
+    </fieldset>);
   return (
     <section className="card" aria-labelledby="intake-h">
-      <h2 id="intake-h">Tell us how you feel</h2>
-      <p className="muted">This is not a diagnosis. A nurse will read what you write and send you to a doctor.</p>
+      <h2 id="intake-h">Make a complaint</h2>
+      <p className="muted">Answer as fully as you can. A nurse reads this first and sends you to a doctor, so a clear account saves time. This is not a diagnosis.</p>
       <form onSubmit={submit}>
-        <label htmlFor="complaint">What is wrong? Write in your own words.</label>
-        <textarea id="complaint" value={text} onChange={(e) => setText(e.target.value)} maxLength={4000} required />
-        <div style={{ marginTop: 12 }}><button disabled={busy || text.trim().length < 3}>{busy ? 'Sending…' : 'Send to the nurse'}</button></div>
-      </form>
-      <Err text={error} />
-      {result && (
-        <div aria-live="polite">
-          <div className={result.redFlag ? 'emergency' : 'card'} role={result.redFlag ? 'alert' : 'status'}>
-            {result.redFlag && <p><strong>{result.redFlagLabels.join(', ')}</strong></p>}
-            <p>{result.guidance}</p>
-          </div>
-          <p>{result.message}</p>
-          <p className="muted">Screening rules {result.rules.version} ({result.rules.status}, Medical Director sign-off: {result.rules.signOff}).</p>
+        <label htmlFor="c-main">What is the main problem? (required)</label>
+        <input id="c-main" value={f.main} onChange={(e) => set('main', e.target.value)} maxLength={200} placeholder="For example: frequent yawning, tiredness and mild headaches" required />
+        {choice('When did it start? (required)', ONSET, f.onset, (v) => set('onset', v))}
+        {choice('Since it started it is', COURSE, f.course, (v) => set('course', v))}
+        {choice('How strong is it? (required)', SEVERITY, f.severity, (v) => set('severity', v))}
+        <fieldset className="chips"><legend>Do you also have any of these? Tick all that apply.</legend>
+          {SYMPTOMS.map((x) => <label key={x} className={`chip${f.symptoms.includes(x) ? ' on' : ''}`}><input type="checkbox" checked={f.symptoms.includes(x)} onChange={() => toggle(x)} /> {x}</label>)}
+        </fieldset>
+        <label htmlFor="c-story">Tell us more in your own words: what happened, what you were doing, what makes it better or worse</label>
+        <textarea id="c-story" value={f.story} onChange={(e) => set('story', e.target.value)} maxLength={1800} placeholder="For example: I stayed up late on three nights this week to finish some tasks. Since then I yawn often and have mild headaches and tiredness." />
+        <label htmlFor="c-tried">What have you already tried, or which medicines have you taken?</label>
+        <input id="c-tried" value={f.tried} onChange={(e) => set('tried', e.target.value)} maxLength={300} />
+        <label htmlFor="c-hist">Any known illness, allergy, or pregnancy the doctor should know about?</label>
+        <input id="c-hist" value={f.history} onChange={(e) => set('history', e.target.value)} maxLength={300} />
+        <label htmlFor="c-wish">What would you like from the doctor?</label>
+        <input id="c-wish" value={f.wish} onChange={(e) => set('wish', e.target.value)} maxLength={300} placeholder="For example: find the cause and tell me if I need tests" />
+        <div className="row" style={{ marginTop: 12 }}>
+          <button disabled={busy || !ready}>{busy ? 'Sending…' : 'Send to the nurse'}</button>
+          <button type="button" className="secondary" onClick={() => setPreview((v) => !v)} disabled={!text}>{preview ? 'Hide' : 'See'} what the doctor will read</button>
         </div>
-      )}
+        {!ready && <p className="muted">To send: say the main problem, when it started, and how strong it is.</p>}
+      </form>
+      {preview && <pre className="summary" aria-label="Summary for the doctor">{text}</pre>}
+      <Err text={error} />
     </section>
   );
 }
