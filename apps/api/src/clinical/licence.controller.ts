@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Injectable, NotFoundException, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, HttpCode, Inject, Injectable, NotFoundException, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { LICENCE_BODIES, LICENCE_RENEWAL_WARNING_DAYS, Role, missingFactors } from '@pontera/shared';
@@ -24,6 +24,27 @@ export class LicenceService {
   async assertOk(userId: string, role: Practising, c?: PoolClient) {
     const rows = c ? (await c.query<{ ok: boolean }>('SELECT licence_ok($1,$2) AS ok', [userId, role])).rows : await this.db.query<{ ok: boolean }>('SELECT licence_ok($1,$2) AS ok', [userId, role]);
     if (!rows[0]?.ok) throw new ForbiddenException({ message: 'A verified practising licence that is in date is required. Open "My licence" to submit or renew it.', reason: 'LICENCE_REQUIRED' });
+  }
+
+  /** The doctor's or nurse's own registration details (name is encrypted at rest). */
+  async profile(p: Principal) {
+    const r = await this.db.tx((c) => c.query<{ full_name_enc: Buffer; specialty: string | null; qualification: string | null; facility: string | null; home_state: string | null }>(
+      'SELECT full_name_enc, specialty, qualification, facility, home_state FROM practitioner_profiles WHERE user_id=$1', [p.userId]), { userId: p.userId });
+    const x = r.rows[0];
+    if (!x) return { registered: false };
+    return { registered: true, fullName: this.crypto.decrypt(x.full_name_enc, `practitioner:${p.userId}`), specialty: x.specialty, qualification: x.qualification, facility: x.facility, state: x.home_state };
+  }
+
+  async register(p: Principal, b: { fullName: string; specialty?: string; qualification?: string; facility?: string; state?: string }) {
+    const role = p.activeRole;
+    if (!isPractising(role)) throw new ForbiddenException('doctors and nurses only');
+    await this.db.tx(async (c) => {
+      const r = await c.query<{ ok: boolean }>('SELECT practitioner_register($1,$2,$3,$4,$5,$6) AS ok',
+        [role, this.crypto.encrypt(b.fullName, `practitioner:${p.userId}`), b.specialty ?? null, b.qualification ?? null, b.facility ?? null, b.state ?? null]);
+      if (!r.rows[0].ok) throw new ForbiddenException('registration is not available for this role');
+      await this.audit.record({ actorUserId: p.userId, actorRole: role, action: 'practitioner.registered', resourceType: 'practitioner', resourceId: p.userId, outcome: 'success' }, c);
+    }, { userId: p.userId });
+    return this.profile(p);
   }
 
   async mine(p: Principal) {
@@ -62,6 +83,7 @@ export class LicenceService {
     this.director(p);
     const r = await this.db.tx((c) => c.query<{ id: string; user_id: string; role: string; body: string; licence_no_enc: Buffer; issued_on: string; expires_on: string; status: string; evidence_ref: string | null; phone_enc: Buffer }>(
       `SELECT id, user_id, role, body, licence_no_enc, to_char(issued_on,'YYYY-MM-DD') AS issued_on, to_char(expires_on,'YYYY-MM-DD') AS expires_on, status, evidence_ref, phone_enc FROM licence_list()`), { userId: p.userId });
+    const names = new Map((await this.db.tx((c) => c.query<{ user_id: string; full_name_enc: Buffer }>('SELECT user_id, full_name_enc FROM practitioner_names($1::uuid[])', [r.rows.map((x) => x.user_id)]), { userId: p.userId })).rows.map((n) => [n.user_id, n.full_name_enc] as const));
     const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
     return {
       warnDays: LICENCE_RENEWAL_WARNING_DAYS,
@@ -69,7 +91,8 @@ export class LicenceService {
         const daysLeft = Math.ceil((Date.parse(l.expires_on) - Date.parse(today)) / 86_400_000);
         let who = '••••'; try { who = lastFour(this.crypto.decrypt(l.phone_enc, 'users.phone')); } catch { /* unreadable */ }
         let no = '••••'; try { no = lastFour(this.crypto.decrypt(l.licence_no_enc, `licence:${l.user_id}`)); } catch { /* unreadable */ }
-        return { id: l.id, role: l.role, body: l.body, phone: who, number: no, issuedOn: l.issued_on, expiresOn: l.expires_on, status: l.status, evidenceRef: l.evidence_ref, daysLeft, expired: daysLeft < 0, expiringSoon: daysLeft >= 0 && daysLeft <= LICENCE_RENEWAL_WARNING_DAYS };
+        let name: string | null = null; try { const e = names.get(l.user_id); if (e) name = this.crypto.decrypt(e, `practitioner:${l.user_id}`); } catch { /* unreadable */ }
+        return { id: l.id, name, role: l.role, body: l.body, phone: who, number: no, issuedOn: l.issued_on, expiresOn: l.expires_on, status: l.status, evidenceRef: l.evidence_ref, daysLeft, expired: daysLeft < 0, expiringSoon: daysLeft >= 0 && daysLeft <= LICENCE_RENEWAL_WARNING_DAYS };
       }),
     };
   }
@@ -92,6 +115,20 @@ export class LicenceService {
 @Controller('api/v1/clinical/licence')
 export class LicenceController {
   constructor(private readonly svc: LicenceService) {}
+
+  @Get('profile') @RequirePermission('clinical', 'read')
+  profile(@CurrentPrincipal() p: Principal) {
+    if (!isPractising(p.activeRole)) throw new ForbiddenException('doctors and nurses only');
+    return this.svc.profile(p);
+  }
+
+  @Put('profile') @HttpCode(200) @RequirePermission('clinical', 'update')
+  register(@CurrentPrincipal() p: Principal, @Body() raw: unknown) {
+    const t = (n: number) => z.string().trim().max(n).optional().transform((v) => v || undefined);
+    const b = z.object({ fullName: z.string().trim().min(3).max(120), specialty: t(80), qualification: t(80), facility: t(120), state: t(40) }).safeParse(raw);
+    if (!b.success) throw new BadRequestException('your full name is required (at least 3 characters)');
+    return this.svc.register(p, b.data);
+  }
 
   @Get('me') @RequirePermission('clinical', 'read')
   mine(@CurrentPrincipal() p: Principal) {

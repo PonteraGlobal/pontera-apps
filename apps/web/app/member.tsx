@@ -19,7 +19,7 @@ export interface Profile {
 type Interval = 'daily' | 'weekly' | 'monthly';
 type Benefit = { category: string; allowed: boolean; reason: string; availableFrom: string | null };
 type Cover = { policy: unknown; message?: string; asOf?: string; cover?: { status: string; graceEndsOn: string; reinstatementEndsOn: string }; benefits?: Benefit[]; rules?: { version: string; status: string } };
-type Queue = { state: 'none' | 'with_doctor' | 'waiting'; priority?: string; triaged?: boolean; position?: number; ahead?: number; doctorsOnDuty?: number; etaMinutes?: number | null; note?: string };
+type Queue = { state: 'none' | 'with_doctor' | 'waiting'; doctorName?: string | null; priority?: string; triaged?: boolean; position?: number; ahead?: number; doctorsOnDuty?: number; etaMinutes?: number | null; note?: string };
 interface Rx { id: string; status: string; delivery: boolean; controlled: boolean; expiresOn: string; items: { name: string; dose: string; instructions: string }[]; pharmacy: { name: string; addressText: string } | null; deliveryInfo: { id: string; status: string; handoverCode: string | null } | null }
 interface Plan { code: string; name: string; amountKobo: number; periodDays: number; status: string }
 interface Wallet { totalContributedKobo: number; payments: { reference: string; amountKobo: number; status: string; createdAt: string }[] }
@@ -222,16 +222,41 @@ function CarePage({ token }: { token: string }) {
   const feed = useFeed<Queue>(token, '/api/v1/members/me/queue', 5000);
   const [sent, setSent] = useState<IntakeResult | null>(null);
   const q = feed.data;
+  const hist = <HistoryCard token={token} refreshKey={`${q?.state}`} />;
   const idle = !q || q.state === 'none';
   // Order of the page: the complaint form first; once it is sent only the queue; the join button appears only when the doctor starts.
-  if (q && q.state !== 'none' && sent) return (<><SentNotice result={sent} /><QueueCard q={q} /><ConsultationCard token={token} /></>);
-  if (q && q.state !== 'none') return (<><QueueCard q={q} /><ConsultationCard token={token} /></>);
+  if (q && q.state !== 'none' && sent) return (<><SentNotice result={sent} /><QueueCard q={q} /><ConsultationCard token={token} />{hist}</>);
+  if (q && q.state !== 'none') return (<><QueueCard q={q} /><ConsultationCard token={token} />{hist}</>);
   return (<>
     {sent && <SentNotice result={sent} />}
     {idle && !sent && <ConsentGate token={token}><IntakeCard token={token} onSent={(r) => { setSent(r); void feed.refresh(); }} /></ConsentGate>}
     {sent && !q && <p className="muted">Checking your place in the queue…</p>}
     {sent && q?.state === 'none' && <section className="card"><p>Your complaint has been received. Your place in the queue will show here in a moment.</p><button className="secondary" onClick={() => void feed.refresh()}>Check again</button></section>}
+    {hist}
   </>);
+}
+
+interface HistoryItem { id: string; madeAt: string; summary: string; state: string; doctor: string | null; consultationStartedAt: string | null; consultationEndedAt: string | null; prescriptions: number }
+const HISTORY_STATE: Record<string, string> = { waiting: 'Waiting for a doctor', with_doctor: 'With a doctor', completed: 'Completed', reviewed: 'Reviewed' };
+function HistoryCard({ token, refreshKey }: { token: string; refreshKey: string }) {
+  const [items, setItems] = useState<HistoryItem[] | null>(null); const [error, setError] = useState('');
+  useEffect(() => { api<{ items: HistoryItem[] }>('/api/v1/members/me/history', { token }).then((r) => setItems(r.items)).catch((e) => setError(e.message)); }, [token, refreshKey]);
+  return (
+    <section className="card" aria-labelledby="hist-h">
+      <h2 id="hist-h">My consultation history</h2>
+      <Err text={error} />
+      {items && items.length === 0 && <p className="muted">You have not made a complaint yet. When you do, it will be listed here.</p>}
+      {items && items.length > 0 && (
+        <table><thead><tr><th>Date</th><th>Complaint</th><th>Doctor</th><th>Status</th></tr></thead>
+          <tbody>{items.map((i) => <tr key={i.id}>
+            <td>{new Date(i.madeAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
+            <td>{i.summary}</td>
+            <td>{i.doctor ? `Dr ${i.doctor.replace(/^dr\.?\s+/i, '')}` : '—'}</td>
+            <td>{HISTORY_STATE[i.state] ?? i.state}{i.prescriptions > 0 ? ` · ${i.prescriptions} prescription${i.prescriptions > 1 ? 's' : ''}` : ''}</td>
+          </tr>)}</tbody></table>
+      )}
+    </section>
+  );
 }
 
 function SentNotice({ result }: { result: IntakeResult }) {
@@ -249,20 +274,28 @@ function SentNotice({ result }: { result: IntakeResult }) {
 
 function QueueCard({ q }: { q: Queue }) {
   if (q.state === 'none') return null;
-  if (q.state === 'with_doctor') return <section className="card" role="status"><h2>It is your turn</h2><p>A doctor is ready to see you. The button to join appears below as soon as the doctor starts.</p></section>;
+  const dr = q.doctorName ? `Dr ${q.doctorName.replace(/^dr\.?\s+/i, '')}` : 'a doctor';
+  if (q.state === 'with_doctor') return <section className="card" role="status"><h2>It is your turn</h2><p>{q.doctorName ? <strong>{dr}</strong> : 'A doctor'} is ready to see you. The button to join appears below as soon as the consultation starts.</p></section>;
+  if (!q.triaged) return (
+    <section className="card" aria-live="polite" aria-labelledby="qc-h">
+      <h2 id="qc-h">Sorting</h2>
+      <div className="queue-hero"><div className="big" aria-hidden>…</div><p>The triage nurse is sorting the queue for doctors.</p></div>
+      <p className="muted">This page updates by itself. Your place in the queue will appear here as soon as the nurse has sorted your request. If this is an emergency, go to the nearest hospital.</p>
+    </section>
+  );
   const ahead = q.ahead ?? 0;
   return (
     <section className="card" aria-labelledby="qc-h" aria-live="polite">
       <h2 id="qc-h">Your place in the queue</h2>
       <div className="queue-hero">
-        {q.priority === 'emergency' ? <><div className="big">First</div><p><span className="pri emergency">Emergency</span> You are at the front of the line.</p></>
-          : <><div className="big">{q.position}</div><p>{ahead === 0 ? 'You are next.' : `${ahead} ${ahead === 1 ? 'person is' : 'people are'} ahead of you.`}</p></>}
+        {q.priority === 'emergency' ? <><div className="big">First</div><p><span className="pri emergency">Emergency</span> You are at the front of the line{q.doctorName ? <> to see <strong>{dr}</strong></> : null}.</p></>
+          : <><div className="big">{q.position}</div><p>You are number <strong>{q.position}</strong> in the queue to see {q.doctorName ? <strong>{dr}</strong> : 'a doctor'}. {ahead === 0 ? 'You are next.' : `${ahead} ${ahead === 1 ? 'person is' : 'people are'} ahead of you.`}</p></>}
       </div>
       <div className="bar" aria-hidden><i style={{ width: `${ahead === 0 ? 96 : Math.max(8, 100 - ahead * 14)}%` }} /></div>
       {q.etaMinutes != null
         ? <p>Estimated wait: <strong>about {q.etaMinutes} minutes</strong>. {q.doctorsOnDuty} {q.doctorsOnDuty === 1 ? 'doctor is' : 'doctors are'} on duty.</p>
         : <p className="note">No doctor is on duty at this moment. You stay in the queue and will be seen as soon as one comes online. If this is an emergency, go to the nearest hospital.</p>}
-      <p className="muted">{q.triaged ? 'A nurse has reviewed your request.' : 'A nurse is reviewing your request.'} Emergencies are always seen first, so the wait can change. This estimate is a placeholder until real timings are measured.</p>
+      <p className="muted">The nurse has sorted your request. Emergencies are always seen first, so the wait can change. This page updates by itself.</p>
     </section>
   );
 }
@@ -273,7 +306,7 @@ function ConsultationCard({ token }: { token: string }) {
   const [error, setError] = useState('');
   const [room, setRoom] = useState<string | null>(null);
   const load = useCallback(() => { api<OpenConsultation[]>('/api/v1/members/me/consultations', { token }).then(setItems).catch((e) => setError(e.message)); }, [token]);
-  useEffect(() => { load(); const t = setInterval(load, 8000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { load(); const t = setInterval(load, 5000); return () => clearInterval(t); }, [load]);
   async function join(id: string) {
     setError('');
     try {

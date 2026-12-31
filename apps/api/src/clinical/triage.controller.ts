@@ -78,7 +78,30 @@ export class TriageController {
 /** What the patient sees while they wait: their place in line and a rough wait. Counts only. */
 @Controller('api/v1/members/me')
 export class MemberQueueController {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(CRYPTO) private readonly crypto: FieldCrypto) {}
+
+  private async doctorName(userId: string): Promise<string | null> {
+    const r = await this.db.tx((c) => c.query<{ doctor_id: string; name_enc: Buffer }>('SELECT doctor_id, name_enc FROM my_doctor_name_enc()'), { userId });
+    const x = r.rows[0];
+    if (!x) return null;
+    try { return this.crypto.decrypt(x.name_enc, `practitioner:${x.doctor_id}`); } catch { return null; }
+  }
+
+  /** Every complaint the member has made, newest first, with the consultation and the doctor's name (only a verified doctor is named). */
+  @Get('history') @RequirePermission('intake', 'read')
+  async history(@CurrentPrincipal() p: Principal, @GrantedScopes() scopes: string[]) {
+    if (!scopes.includes('own')) throw new ForbiddenException('members only');
+    const r = await this.db.tx((c) => c.query<{ intake_id: string; created_at: string; intake_status: string; complaint_enc: Buffer; consultation_id: string | null; consultation_status: string | null; started_at: string | null; ended_at: string | null; doctor_id: string | null; doctor_name_enc: Buffer | null; prescriptions: number | null }>('SELECT * FROM my_history(30)'), { userId: p.userId });
+    return {
+      items: r.rows.map((x) => {
+        let text = ''; try { text = this.crypto.decrypt(x.complaint_enc, `intake:${p.userId}`); } catch { /* unreadable */ }
+        const main = /^Main concern: (.*)$/m.exec(text)?.[1] ?? text.slice(0, 120);
+        let doctor: string | null = null; try { if (x.doctor_name_enc && x.doctor_id) doctor = this.crypto.decrypt(x.doctor_name_enc, `practitioner:${x.doctor_id}`); } catch { /* unreadable */ }
+        const state = x.consultation_status === 'completed' ? 'completed' : x.consultation_status === 'in_progress' ? 'with_doctor' : x.intake_status === 'reviewed' ? 'reviewed' : 'waiting';
+        return { id: x.intake_id, madeAt: x.created_at, summary: main, state, doctor, consultationStartedAt: x.started_at, consultationEndedAt: x.ended_at, prescriptions: x.prescriptions ?? 0 };
+      }),
+    };
+  }
 
   @Get('queue') @RequirePermission('intake', 'read')
   async mine(@CurrentPrincipal() p: Principal, @GrantedScopes() scopes: string[]) {
@@ -86,11 +109,12 @@ export class MemberQueueController {
     const r = await this.db.tx((c) => c.query<{ state: string; intake_id: string; priority: string | null; triaged: boolean; ahead: string; doctors_on_duty: string }>('SELECT * FROM my_queue_status()'), { userId: p.userId });
     const row = r.rows[0];
     if (!row) return { state: 'none' };
-    if (row.state === 'with_doctor') return { state: 'with_doctor' };
+    const doctorName = await this.doctorName(p.userId);
+    if (row.state === 'with_doctor') return { state: 'with_doctor', doctorName };
     const ahead = Number(row.ahead), doctors = Number(row.doctors_on_duty);
     const rounds = Math.ceil((ahead + 1) / Math.max(1, doctors));
     return {
-      state: 'waiting', priority: row.priority, triaged: row.triaged, position: ahead + 1, ahead, doctorsOnDuty: doctors,
+      state: 'waiting', doctorName, priority: row.priority, triaged: row.triaged, position: ahead + 1, ahead, doctorsOnDuty: doctors,
       etaMinutes: doctors > 0 ? rounds * QUEUE_RULES.minutesPerConsultation : null,
       note: 'The wait time is an estimate. Emergencies are seen first.',
     };

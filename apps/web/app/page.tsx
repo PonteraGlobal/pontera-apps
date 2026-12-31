@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from './api';
 import { AgentConsole, GroupAdminConsole, SupervisorConsole } from './enrol';
 import { MemberApp } from './member';
-import { LicenceCard, TriageDesk } from './triage';
+import { LicenceCard, PractitionerGate, TriageDesk } from './triage';
 import { DutyCard, FinanceConsole, MedicalDirectorConsole, NetworkConsole, OperationsConsole, PharmacyConsole, PhysicianConsole } from './staff';
 
 const TOKEN_KEY = 'pontera.session'; // sessionStorage: cleared when the tab closes. See findings F-39 on cookie hardening.
@@ -39,8 +39,7 @@ export default function Home() {
       <div className="topbar"><span className="brand">Pontera</span></div>
       {!token && <div className="hero"><h1>Care you can reach</h1><p>See a doctor, get your medicine brought to you, and pay for your cover your way. Sign in with your phone number.</p></div>}
       <div className="banner" role="note">
-        <strong>Test version.</strong> Benefit rules and health-screening rules shown here are placeholders and have not been approved.
-        Do not use this for real medical decisions. In an emergency go to the nearest hospital.
+        <strong>This is a test version.</strong>
       </div>
       {!token ? <SignIn onSignedIn={(t) => { try { sessionStorage.setItem(TOKEN_KEY, t); } catch { /* ignore */ } setToken(t); }} />
         : !me ? <p className="muted">Loading your account…</p>
@@ -134,12 +133,12 @@ function Account({ token, me, onChanged, onSignOut }: { token: string; me: Me; o
 
       {me.activeRole === 'member' && stepUp.length === 0 && <MemberApp token={token} onChanged={onChanged} />}
       {me.activeRole === 'triage_nurse' && stepUp.length === 0 && (
-        <div className="staff two"><DutyCard token={token} /><LicenceCard token={token} body="NMCN" /><TriageDesk token={token} /><div className="span"><ClinicianQueue token={token} canAcknowledge /></div></div>
+        <PractitionerGate token={token} role="triage_nurse"><div className="staff two"><DutyCard token={token} /><LicenceCard token={token} body="NMCN" /><TriageDesk token={token} /><div className="span"><ClinicianQueue token={token} canAcknowledge /></div></div></PractitionerGate>
       )}
       {me.activeRole && me.activeRole !== 'triage_nurse' && CLINICAL_ROLES.includes(me.activeRole) && stepUp.length === 0 && (
         <ClinicianQueue token={token} canAcknowledge={false} />
       )}
-      {me.activeRole === 'physician' && stepUp.length === 0 && <PhysicianConsole token={token} />}
+      {me.activeRole === 'physician' && stepUp.length === 0 && <PractitionerGate token={token} role="physician"><PhysicianConsole token={token} /></PractitionerGate>}
       {me.activeRole === 'medical_director' && stepUp.length === 0 && <MedicalDirectorConsole token={token} />}
       {me.activeRole === 'pharmacy' && stepUp.length === 0 && <PharmacyConsole token={token} />}
       {me.activeRole === 'network_manager' && stepUp.length === 0 && <NetworkConsole token={token} />}

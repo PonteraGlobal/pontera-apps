@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { api } from './api';
 import { Err, Pill, useFeed } from './staff';
 
@@ -128,7 +128,7 @@ export function LicenceCard({ token, body }: { token: string; body: string }) {
 }
 
 // ------------------------------------------------------------------ licence review (Medical Director)
-interface Review { items: { id: string; role: string; body: string; phone: string; number: string; issuedOn: string; expiresOn: string; status: string; evidenceRef: string | null; daysLeft: number; expired: boolean; expiringSoon: boolean }[]; warnDays: number }
+interface Review { items: { id: string; name?: string | null; role: string; body: string; phone: string; number: string; issuedOn: string; expiresOn: string; status: string; evidenceRef: string | null; daysLeft: number; expired: boolean; expiringSoon: boolean }[]; warnDays: number }
 
 export function LicenceReview({ token }: { token: string }) {
   const feed = useFeed<Review>(token, '/api/v1/clinical/licence/review', 15000);
@@ -151,7 +151,7 @@ export function LicenceReview({ token }: { token: string }) {
         <table><thead><tr><th>Who</th><th>Licence</th><th>Valid</th><th>Status</th><th /></tr></thead>
           <tbody>{items.map((l) => (
             <tr key={l.id}>
-              <td>{l.role.replace('_', ' ')} {l.phone}</td><td>{l.body} {l.number}{l.evidenceRef ? ` (${l.evidenceRef})` : ''}</td>
+              <td>{l.name ? <strong>{l.name}</strong> : <span className="muted">not registered</span>}<br />{l.role.replace('_', ' ')} {l.phone}</td><td>{l.body} {l.number}{l.evidenceRef ? ` (${l.evidenceRef})` : ''}</td>
               <td>{l.issuedOn} to {l.expiresOn}<br /><span className={`badge ${l.expired ? 'bad' : l.expiringSoon ? '' : 'good'}`}>{l.expired ? 'Expired' : `${l.daysLeft} days left`}</span></td>
               <td>{l.status}</td>
               <td>
@@ -164,6 +164,41 @@ export function LicenceReview({ token }: { token: string }) {
             </tr>))}</tbody></table>
       )}
       <p className="muted">Check the certificate against the issuing body's register before you verify.</p>
+    </section>
+  );
+}
+
+
+// ------------------------------------------------------------------ doctor / nurse registration
+interface PractitionerProfile { registered: boolean; fullName?: string; specialty?: string | null; qualification?: string | null; facility?: string | null; state?: string | null }
+
+/** First sign-in for a doctor or nurse: register before anything else. Patients never see a doctor's name until the licence is verified. */
+export function PractitionerGate({ token, role, children }: { token: string; role: 'physician' | 'triage_nurse'; children: ReactNode }) {
+  const feed = useFeed<PractitionerProfile>(token, '/api/v1/clinical/licence/profile', 60000);
+  const [f, setF] = useState({ fullName: '', specialty: '', qualification: '', facility: '', state: '' });
+  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  if (!feed.data) return <p className="muted">Loading…</p>;
+  if (feed.data.registered) return <>{children}</>;
+  const doctor = role === 'physician';
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setError('');
+    try { await api('/api/v1/clinical/licence/profile', { method: 'PUT', token, body: f }); await feed.refresh(); }
+    catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+  }
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  return (
+    <section className="card" aria-labelledby="preg-h">
+      <h2 id="preg-h">{doctor ? 'Register as a doctor' : 'Register as a triage nurse'}</h2>
+      <p className="muted">Complete this once. Then submit your practising licence. Patients do not see you, and you cannot take patients, until the Medical Director has verified your licence.</p>
+      <form onSubmit={submit}>
+        <label htmlFor="pr-n">Full name (as on your licence)</label><input id="pr-n" value={f.fullName} onChange={set('fullName')} required minLength={3} maxLength={120} />
+        <label htmlFor="pr-q">Qualification</label><input id="pr-q" value={f.qualification} onChange={set('qualification')} placeholder={doctor ? 'For example: MBBS' : 'For example: BNSc, RN'} />
+        {doctor && <><label htmlFor="pr-s">Specialty</label><input id="pr-s" value={f.specialty} onChange={set('specialty')} placeholder="For example: General practice" /></>}
+        <label htmlFor="pr-f">Where you usually work (optional)</label><input id="pr-f" value={f.facility} onChange={set('facility')} />
+        <label htmlFor="pr-st">State (optional)</label><input id="pr-st" value={f.state} onChange={set('state')} />
+        <div style={{ marginTop: 12 }}><button disabled={busy || f.fullName.trim().length < 3}>{busy ? 'Saving…' : 'Register'}</button></div>
+      </form>
+      <Err text={error} />
     </section>
   );
 }

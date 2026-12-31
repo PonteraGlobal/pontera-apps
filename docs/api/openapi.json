@@ -1108,7 +1108,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:102",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:139",
         "security": [
           {
             "bearer": []
@@ -1139,7 +1139,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:96",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:133",
         "security": [
           {
             "bearer": []
@@ -1148,6 +1148,66 @@
         "x-permission": {
           "domain": "clinical",
           "action": "read"
+        }
+      }
+    },
+    "/api/v1/clinical/licence/profile": {
+      "get": {
+        "operationId": "Licence_profile",
+        "tags": [
+          "Licence"
+        ],
+        "summary": "Profile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/licence.controller.ts:119",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "read"
+        }
+      },
+      "put": {
+        "operationId": "Licence_register",
+        "tags": [
+          "Licence"
+        ],
+        "summary": "Register",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/licence.controller.ts:125",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "clinical",
+          "action": "update"
         }
       }
     },
@@ -1170,7 +1230,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:110",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:147",
         "security": [
           {
             "bearer": []
@@ -1207,7 +1267,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:113",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:150",
         "security": [
           {
             "bearer": []
@@ -2636,6 +2696,37 @@
         }
       }
     },
+    "/api/v1/members/me/history": {
+      "get": {
+        "operationId": "MemberQueue_history",
+        "tags": [
+          "MemberQueue"
+        ],
+        "summary": "Every complaint the member has made, newest first, with the consultation and the doctor's name (only a verified doctor is named).",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/triage.controller.ts:91",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "intake",
+          "action": "read"
+        }
+      }
+    },
     "/api/v1/members/me/lab-results": {
       "get": {
         "operationId": "MemberLab_mine",
@@ -2868,7 +2959,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/triage.controller.ts:83",
+        "x-source": "apps/api/src/clinical/triage.controller.ts:106",
         "security": [
           {
             "bearer": []
