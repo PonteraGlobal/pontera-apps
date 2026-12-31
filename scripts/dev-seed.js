@@ -24,7 +24,7 @@ const b32enc = (buf) => { let bits = '', out = ''; for (const b of buf) bits += 
 
 const STAFF = [
   ['physician', '08010000001'], ['medical_director', '08010000002'], ['pharmacy', '08010000003'], ['pharmacy', '08010000004'],
-  ['network_manager', '08010000005'], ['operations_manager', '08010000006'], ['triage_nurse', '08010000007'], ['agent_supervisor', '08010000008'], ['finance_officer', '08010000009'],
+  ['network_manager', '08010000005'], ['operations_manager', '08010000006'], ['triage_nurse', '08010000007'], ['agent_supervisor', '08010000008'], ['finance_officer', '08010000009'], ['physician', '08010000010'],
 ];
 const PHARMACIES = [
   { name: 'Demo Pharmacy Ikeja', licence: 'DEMO-PH-001', addr: '3 Pharmacy Road, Ikeja, Lagos', lat: 6.5965, lon: 3.3421, staff: '08010000003' },
