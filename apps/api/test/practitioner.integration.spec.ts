@@ -32,6 +32,8 @@ describe('doctor registration, doctor name on the patient queue, and consultatio
     await http().put('/api/v1/members/me/profile').set(m.auth).send({ contribution: { interval: 'weekly', amountKobo: 50000 } });
     const intake = (await http().post('/api/v1/intakes').set(m.auth).send({ complaint: 'Main concern: frequent yawning\nStarted: 1 to 3 days ago' }).expect(201)).body.id;
 
+    const board = (await http().get('/api/v1/clinical/triage/board').set(nurse.auth).expect(200)).body;
+    expect(board.doctors.map((d: { name: string }) => d.name)).toContain('Dr Ada Okafor');   // the nurse picks by name
     // before the nurse sorts: not triaged, no doctor named
     const before = (await http().get('/api/v1/members/me/queue').set(m.auth).expect(200)).body;
     expect(before).toMatchObject({ state: 'waiting', triaged: false, doctorName: null });

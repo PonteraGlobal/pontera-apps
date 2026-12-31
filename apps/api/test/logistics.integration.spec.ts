@@ -4,6 +4,7 @@ import { SessionService } from '../src/auth/session.service';
 import { COURIER } from '../src/common/tokens';
 import { MockCourier } from '../src/logistics/courier';
 import { OutboxWorker } from '../src/workers/outbox.worker';
+import { ReminderWorker } from '../src/workers/reminder.worker';
 import { lagosToday } from '../src/members/members.controller';
 import { addDays } from '@pontera/shared';
 
@@ -195,6 +196,13 @@ describe('issuing a prescription', () => {
     expect(await rxStatus(rx.id)).toBe('awaiting_address');
     // the pharmacy sees nothing yet
     expect((await h.owner.query(`SELECT count(*)::int n FROM prescriptions WHERE id=$1 AND pharmacy_id IS NOT NULL`, [rx.id])).rows[0].n).toBe(0);
+    // a day later with still no address: one reminder text is queued, and only one
+    const queuedChase = async () => (await h.owner.query(`SELECT 1 FROM outbox_events WHERE payload->>'template'='rx_address_chase' AND payload->'audience'->>'id'=$1`, [rx.id])).rowCount;
+    await h.app.get(ReminderWorker).runOnce();
+    expect(await queuedChase()).toBe(0);                                                  // too soon
+    await h.owner.query(`UPDATE prescriptions SET issued_at = now() - interval '25 hours' WHERE id=$1`, [rx.id]);
+    await h.app.get(ReminderWorker).runOnce(); await h.app.get(ReminderWorker).runOnce();
+    expect(await queuedChase()).toBe(1);
     // the patient adds an address: it is routed in the same step
     const done = (await http().put('/api/v1/members/me/profile').set(m.auth).send({ address: { addressText: '9 Patient Close, Ikeja', lat: 35.5, lon: 3.35 } }).expect(200)).body;
     expect(done.prescriptionsRouted).toBe(1);

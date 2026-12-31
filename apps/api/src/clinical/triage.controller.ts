@@ -28,11 +28,13 @@ export class TriageController {
   @Get('board') @RequirePermission('intake', 'read')
   async board(@CurrentPrincipal() p: Principal, @GrantedScopes() scopes: string[]) {
     this.nurse(p, scopes);
-    const { rows, docs } = await this.db.tx(async (c) => ({
+    const { rows, docs, names } = await this.db.tx(async (c) => ({
       rows: (await c.query<{ id: string; created_at: string; red_flag_rule_ids: string[]; priority: string; triaged: boolean; assigned_physician_id: string | null; has_note: boolean }>('SELECT * FROM triage_board(100)')).rows,
       docs: (await c.query<{ user_id: string; phone_enc: Buffer; until: string; open_consultations: string; licensed: boolean }>('SELECT * FROM triage_doctors()')).rows,
+      names: new Map((await c.query<{ user_id: string; full_name_enc: Buffer }>('SELECT user_id, full_name_enc FROM triage_doctor_names()')).rows.map((n) => [n.user_id, n.full_name_enc] as const)),
     }), { userId: p.userId });
-    const doctors = docs.map((d) => ({ id: d.user_id, name: mask(this.crypto, d.phone_enc), until: d.until, openConsultations: Number(d.open_consultations), licensed: d.licensed }));
+    const docName = (id: string, phone: Buffer) => { try { const e = names.get(id); if (e) return `Dr ${this.crypto.decrypt(e, `practitioner:${id}`).replace(/^dr\.?\s+/i, '')}`; } catch { /* unreadable */ } return mask(this.crypto, phone); };
+    const doctors = docs.map((d) => ({ id: d.user_id, name: docName(d.user_id, d.phone_enc), until: d.until, openConsultations: Number(d.open_consultations), licensed: d.licensed }));
     const nameOf = (id: string | null) => (id ? doctors.find((d) => d.id === id)?.name ?? 'A doctor' : null);
     const now = Date.now();
     const items = rows.map((r) => ({
