@@ -1,3 +1,5 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { JSON_BODY_LIMIT } from '../src/common/limits';
 import 'reflect-metadata';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -36,7 +38,8 @@ export async function bootApp(extra?: { controllers?: unknown[]; channels?: Chan
     imports: [AppModule.register({ env: testEnv(), sms, db, channels: extra?.channels, payments: extra?.payments, courier: extra?.courier, telemedicine: extra?.telemedicine, lab: extra?.lab, geo: extra?.geo })],
     controllers: (extra?.controllers ?? []) as never[],
   }).compile();
-  const app = mod.createNestApplication({ rawBody: true });
+  const app = mod.createNestApplication<NestExpressApplication>({ rawBody: true });
+  app.useBodyParser('json', { limit: JSON_BODY_LIMIT });
   await app.init();
   const owner = new Pool({ connectionString: OWNER_URL, max: 2 });
   // Each spec file generates its own random encryption keys, so people and queued messages left by an earlier spec cannot be read

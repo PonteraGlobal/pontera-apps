@@ -1,5 +1,7 @@
 import request from 'supertest';
 import { Harness, bootApp, seedUser } from './helpers';
+import { addDays } from '@pontera/shared';
+import { lagosToday } from '../src/members/members.controller';
 import { SessionService } from '../src/auth/session.service';
 
 let h: Harness;
@@ -47,5 +49,30 @@ describe('doctor registration, doctor name on the patient queue, and consultatio
     expect(hist[0]).toMatchObject({ summary: 'frequent yawning', state: 'waiting', doctor: null, prescriptions: 0 });
     // nobody else can read this member's history
     expect((await http().get('/api/v1/members/me/history').set((await as(['member'], ['otp'])).auth).expect(200)).body.items).toHaveLength(0);
+  });
+});
+
+describe('licence certificate upload', () => {
+  const b64 = (b: Buffer) => b.toString('base64');
+  it('stores the certificate encrypted, lets only the Medical Director open it (audited), and refuses fake or oversized files', async () => {
+    const doc = await as(['physician']), md = await as(['medical_director']);
+    const lic = { licenceNo: 'MDCN-777777', issuedOn: addDays(lagosToday(), -10), expiresOn: addDays(lagosToday(), 300) };
+    const pdf = Buffer.from('%PDF-1.4\n certificate bytes SECRETWORD');
+    const post = (certificate: unknown) => http().post('/api/v1/clinical/licence').set(doc.auth).send({ ...lic, certificate });
+    await post({ fileName: 'cert.pdf', mimeType: 'application/pdf', dataBase64: b64(Buffer.from('not a pdf at all')) }).expect(400);      // content does not match
+    await post({ fileName: 'cert.exe', mimeType: 'application/x-msdownload', dataBase64: b64(pdf) }).expect(400);                      // wrong type
+    await post({ fileName: 'big.pdf', mimeType: 'application/pdf', dataBase64: b64(Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(2_600_000)])) }).expect(400);
+    const sub = (await post({ fileName: 'my cert.pdf', mimeType: 'application/pdf', dataBase64: b64(pdf) }).expect(201)).body;
+    const raw = (await h.owner.query('SELECT data_enc FROM licence_documents WHERE licence_id=$1', [sub.id])).rows[0].data_enc as Buffer;
+    expect(raw.toString('latin1')).not.toContain('SECRETWORD');
+    const mine = (await http().get('/api/v1/clinical/licence/me').set(doc.auth).expect(200)).body.items.find((x: { id: string }) => x.id === sub.id);
+    expect(mine.certificate).toMatchObject({ fileName: 'my cert.pdf' });
+    await http().get(`/api/v1/clinical/licence/${sub.id}/certificate`).set(doc.auth).expect(403);                                    // the doctor cannot pull it back out
+    const got = (await http().get(`/api/v1/clinical/licence/${sub.id}/certificate`).set(md.auth).expect(200)).body;
+    expect(Buffer.from(got.dataBase64, 'base64').toString()).toContain('SECRETWORD');
+    expect(got.mimeType).toBe('application/pdf');
+    expect((await h.owner.query(`SELECT 1 FROM audit_events WHERE action='licence.certificate_viewed' AND actor_user_id=$1`, [md.id])).rowCount).toBe(1);
+    const review = (await http().get('/api/v1/clinical/licence/review').set(md.auth).expect(200)).body.items.find((x: { id: string }) => x.id === sub.id);
+    expect(review.certificate).toMatchObject({ fileName: 'my cert.pdf' });
   });
 });

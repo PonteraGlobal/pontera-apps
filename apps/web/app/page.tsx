@@ -135,7 +135,7 @@ function Account({ token, me, onChanged, onSignOut }: { token: string; me: Me; o
       {me.activeRole === 'triage_nurse' && stepUp.length === 0 && (
         <PractitionerGate token={token} role="triage_nurse"><div className="staff two"><DutyCard token={token} /><LicenceCard token={token} body="NMCN" /><TriageDesk token={token} /><div className="span"><ClinicianQueue token={token} canAcknowledge /></div></div></PractitionerGate>
       )}
-      {me.activeRole && me.activeRole !== 'triage_nurse' && CLINICAL_ROLES.includes(me.activeRole) && stepUp.length === 0 && (
+      {me.activeRole && me.activeRole !== 'triage_nurse' && me.activeRole !== 'physician' && CLINICAL_ROLES.includes(me.activeRole) && stepUp.length === 0 && (
         <ClinicianQueue token={token} canAcknowledge={false} />
       )}
       {me.activeRole === 'physician' && stepUp.length === 0 && <PractitionerGate token={token} role="physician"><PhysicianConsole token={token} /></PractitionerGate>}

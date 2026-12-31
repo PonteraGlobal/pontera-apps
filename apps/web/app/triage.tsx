@@ -85,20 +85,27 @@ export function TriageDesk({ token, canDecide = true }: { token: string; canDeci
 
 // ------------------------------------------------------------------ practising licence (doctor and nurse)
 interface MyLicences {
-  items: { id: string; role: string; body: string; number: string; issuedOn: string; expiresOn: string; status: string; note: string | null; inDate: boolean; daysLeft: number }[];
+  items: { id: string; certificate?: { fileName: string; sizeBytes: number } | null; role: string; body: string; number: string; issuedOn: string; expiresOn: string; status: string; note: string | null; inDate: boolean; daysLeft: number }[];
   practising: boolean; expiresOn: string | null; renewSoon: boolean; warnDays: number;
 }
 const LIC_STATUS: Record<string, string> = { pending: 'Waiting for the Medical Director', verified: 'Verified', rejected: 'Not accepted', revoked: 'Withdrawn' };
 
 export function LicenceCard({ token, body }: { token: string; body: string }) {
   const feed = useFeed<MyLicences>(token, '/api/v1/clinical/licence/me', 30000);
-  const [no, setNo] = useState(''); const [issued, setIssued] = useState(''); const [expires, setExpires] = useState(''); const [ref, setRef] = useState('');
+  const thisYear = new Date().getFullYear();
+  const [no, setNo] = useState(''); const [year, setYear] = useState(new Date().getMonth() >= 9 ? thisYear + 1 : thisYear); const [file, setFile] = useState<File | null>(null); const [fileKey, setFileKey] = useState(0);
   const [error, setError] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const d = feed.data;
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError(''); setMsg('');
-    try { await api('/api/v1/clinical/licence', { method: 'POST', token, body: { licenceNo: no.trim(), issuedOn: issued, expiresOn: expires, ...(ref.trim() ? { evidenceRef: ref.trim() } : {}) } }); setMsg('Sent. The Medical Director will check it.'); setNo(''); setIssued(''); setExpires(''); setRef(''); await feed.refresh(); }
-    catch (err) { setError((err as Error).message); } finally { setBusy(false); }
+    try {
+      if (!file) throw new Error('Please attach your certificate (PDF, JPEG or PNG).');
+      if (file.size > 2_500_000) throw new Error('The certificate file must be smaller than 2.5 MB.');
+      const dataBase64 = await new Promise<string>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] ?? ''); r.onerror = () => bad(new Error('Could not read the file.')); r.readAsDataURL(file); });
+      // A licence runs for the calendar year: 1 January to 31 December.
+      await api('/api/v1/clinical/licence', { method: 'POST', token, body: { licenceNo: no.trim(), issuedOn: `${year}-01-01`, expiresOn: `${year}-12-31`, certificate: { fileName: file.name, mimeType: file.type, dataBase64 } } });
+      setMsg('Sent with your certificate. The Medical Director will check it.'); setNo(''); setFile(null); setFileKey((k) => k + 1); await feed.refresh();
+    } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
   return (
     <section className="card" aria-labelledby="lic-h">
@@ -107,19 +114,18 @@ export function LicenceCard({ token, body }: { token: string; body: string }) {
       {d && !d.practising && <p className="note">You cannot go on duty, start consultations or prescribe until you have a verified licence that is in date. Submit yours below.</p>}
       {d?.renewSoon && <p className="note">Your licence expires on <strong>{d.expiresOn}</strong>. Submit the renewed one before then so you are not stopped.</p>}
       {d && d.items.length > 0 && (
-        <table><thead><tr><th>Number</th><th>Valid</th><th>Status</th></tr></thead>
-          <tbody>{d.items.map((l) => <tr key={l.id}><td>{l.body} {l.number}</td><td>{l.issuedOn} to {l.expiresOn}{l.status === 'verified' && !l.inDate ? ' (expired)' : ''}</td><td>{LIC_STATUS[l.status] ?? l.status}{l.note ? `: ${l.note}` : ''}</td></tr>)}</tbody></table>
+        <table><thead><tr><th>Number</th><th>Valid</th><th>Certificate</th><th>Status</th></tr></thead>
+          <tbody>{d.items.map((l) => <tr key={l.id}><td>{l.body} {l.number}</td><td>{l.issuedOn} to {l.expiresOn}{l.status === 'verified' && !l.inDate ? ' (expired)' : ''}</td><td>{l.certificate ? l.certificate.fileName : <span className="muted">none</span>}</td><td>{LIC_STATUS[l.status] ?? l.status}{l.note ? `: ${l.note}` : ''}</td></tr>)}</tbody></table>
       )}
       <details open={!!d && !d.practising}><summary>{d?.items.length ? 'Submit a renewed licence' : 'Submit my licence'}</summary>
         <form onSubmit={submit}>
           <label htmlFor="lic-n">{body} licence number</label><input id="lic-n" value={no} onChange={(e) => setNo(e.target.value)} required />
-          <div className="grid2">
-            <div><label htmlFor="lic-i">Issued on</label><input id="lic-i" type="date" value={issued} onChange={(e) => setIssued(e.target.value)} required /></div>
-            <div><label htmlFor="lic-e">Expires on</label><input id="lic-e" type="date" value={expires} onChange={(e) => setExpires(e.target.value)} required /></div>
-          </div>
-          <label htmlFor="lic-r">Where the certificate is kept (reference, optional)</label><input id="lic-r" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Folder or file name" />
-          <p className="muted">Licences are renewed every year. Only the last four characters of the number are ever shown on screen.</p>
-          <button disabled={busy || !no || !issued || !expires}>{busy ? 'Sending…' : 'Send for checking'}</button>
+          <label htmlFor="lic-y">Licensing year (a licence runs 1 January to 31 December)</label>
+          <select id="lic-y" value={year} onChange={(e) => setYear(Number(e.target.value))}>{[thisYear, thisYear + 1].map((y) => <option key={y} value={y}>{y} (1 Jan {y} to 31 Dec {y})</option>)}</select>
+          <label htmlFor="lic-f">Upload your certificate (PDF, JPEG or PNG, up to 2.5 MB)</label>
+          <input key={fileKey} id="lic-f" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => setFile(e.target.files?.[0] ?? null)} required />
+          <p className="muted">The file is stored encrypted and only the Medical Director can open it. Only the last four characters of the number are ever shown on screen.</p>
+          <button disabled={busy || !no || !file}>{busy ? 'Sending…' : 'Send for checking'}</button>
         </form>
       </details>
       <Err text={error} />{msg && <p role="status"><strong>{msg}</strong></p>}
@@ -128,7 +134,7 @@ export function LicenceCard({ token, body }: { token: string; body: string }) {
 }
 
 // ------------------------------------------------------------------ licence review (Medical Director)
-interface Review { items: { id: string; name?: string | null; role: string; body: string; phone: string; number: string; issuedOn: string; expiresOn: string; status: string; evidenceRef: string | null; daysLeft: number; expired: boolean; expiringSoon: boolean }[]; warnDays: number }
+interface Review { items: { id: string; certificate?: { fileName: string; sizeBytes: number } | null; name?: string | null; role: string; body: string; phone: string; number: string; issuedOn: string; expiresOn: string; status: string; evidenceRef: string | null; daysLeft: number; expired: boolean; expiringSoon: boolean }[]; warnDays: number }
 
 export function LicenceReview({ token }: { token: string }) {
   const feed = useFeed<Review>(token, '/api/v1/clinical/licence/review', 15000);
@@ -137,6 +143,14 @@ export function LicenceReview({ token }: { token: string }) {
     setError('');
     try { await api(`/api/v1/clinical/licence/${id}/decision`, { method: 'POST', token, body: { decision, ...(reason[id]?.trim() ? { note: reason[id].trim() } : {}) } }); await feed.refresh(); }
     catch (e) { setError((e as Error).message); }
+  }
+  async function openCertificate(id: string) {
+    setError('');
+    try {
+      const c = await api<{ fileName: string; mimeType: string; dataBase64: string }>(`/api/v1/clinical/licence/${id}/certificate`, { token });
+      const bytes = Uint8Array.from(atob(c.dataBase64), (ch) => ch.charCodeAt(0));
+      window.open(URL.createObjectURL(new Blob([bytes], { type: c.mimeType })), '_blank', 'noopener,noreferrer');
+    } catch (e) { setError((e as Error).message); }
   }
   const items = feed.data?.items ?? [];
   const pending = items.filter((i) => i.status === 'pending');
@@ -151,7 +165,7 @@ export function LicenceReview({ token }: { token: string }) {
         <table><thead><tr><th>Who</th><th>Licence</th><th>Valid</th><th>Status</th><th /></tr></thead>
           <tbody>{items.map((l) => (
             <tr key={l.id}>
-              <td>{l.name ? <strong>{l.name}</strong> : <span className="muted">not registered</span>}<br />{l.role.replace('_', ' ')} {l.phone}</td><td>{l.body} {l.number}{l.evidenceRef ? ` (${l.evidenceRef})` : ''}</td>
+              <td>{l.name ? <strong>{l.name}</strong> : <span className="muted">not registered</span>}<br />{l.role.replace('_', ' ')} {l.phone}</td><td>{l.body} {l.number}<br />{l.certificate ? <button className="secondary" onClick={() => openCertificate(l.id)}>Open certificate</button> : <span className="badge bad">No certificate</span>}</td>
               <td>{l.issuedOn} to {l.expiresOn}<br /><span className={`badge ${l.expired ? 'bad' : l.expiringSoon ? '' : 'good'}`}>{l.expired ? 'Expired' : `${l.daysLeft} days left`}</span></td>
               <td>{l.status}</td>
               <td>

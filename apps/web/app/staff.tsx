@@ -24,7 +24,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 const plusDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 
 // ------------------------------------------------------------------ physician
-interface Waiting { id: string; createdAt: string; redFlag: boolean; labels: string[]; status: string; priority: 'emergency' | 'urgent' | 'routine'; triaged: boolean; hasNote: boolean }
+interface Waiting { id: string; createdAt: string; redFlag: boolean; labels: string[]; status: string; priority: 'emergency' | 'urgent' | 'routine'; triaged: boolean; hasNote: boolean; assignedToMe?: boolean }
 interface Consultation { id: string; intakeId: string; channel: string; sessionState: string; startedAt: string }
 interface RxRow { id: string; status: string; drugClass: string; controlled: boolean; issuedAt: string; pharmacy: string | null }
 
@@ -56,8 +56,8 @@ export function PhysicianConsole({ token }: { token: string }) {
   const shown = showAll ? queue : queue.slice(0, 5);
   return (
     <div className="staff two">
-      <DutyCard token={token} />
       <LicenceCard token={token} body="MDCN" />
+      <DutyCard token={token} />
       <section className="card" aria-labelledby="wait-h">
         <h2 id="wait-h">Waiting patients {waiting.data && <Pill>{queue.length}</Pill>}</h2>
         <Err text={error || waiting.error} />
@@ -65,7 +65,7 @@ export function PhysicianConsole({ token }: { token: string }) {
         {waiting.data && queue.length === 0 && <p className="muted">Nobody is waiting.</p>}
         {shown.map((w) => (
           <article key={w.id} className="card" aria-label="Waiting patient">
-            <p><span className={`pri ${w.priority}`}>{w.priority}</span> {w.redFlag ? <strong>{w.labels.join(', ')}</strong> : 'No red flags'} · sent {when(w.createdAt)}{w.triaged ? ' · triaged by a nurse' : ' · not triaged yet'}{w.hasNote ? ' · has a note' : ''}</p>
+            <p><span className={`pri ${w.priority}`}>{w.priority}</span> {w.assignedToMe ? <strong>Sent to you</strong> : <span className="muted">Open to any doctor</span>} · {w.redFlag ? <strong>{w.labels.join(', ')}</strong> : 'No red flags'} · sent {when(w.createdAt)}{w.triaged ? ' · triaged by a nurse' : ' · not triaged yet'}{w.hasNote ? ' · has a note' : ''}</p>
             {read?.id === w.id && <><blockquote>{read.complaint}</blockquote>{read.triageNote && <p className="note"><strong>Nurse's note:</strong> {read.triageNote}</p>}</>}
             <div className="row">
               {read?.id !== w.id && <button className="secondary" onClick={() => review(w.id)}>Read what they wrote</button>}
@@ -74,7 +74,7 @@ export function PhysicianConsole({ token }: { token: string }) {
           </article>
         ))}
         {queue.length > 5 && <button className="secondary" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer' : `Show all ${queue.length}`}</button>}
-        <p className="muted">Emergencies are listed first, then urgent, then the longest wait. You see patients the triage nurse has sent to you or to any doctor.</p>
+        <p className="muted">Emergencies are listed first, then urgent, then the longest wait. You see patients the triage nurse has sent to you, and those sent to "the first doctor who is free".</p>
       </section>
 
       <section className="card" aria-labelledby="mycon-h">

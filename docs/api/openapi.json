@@ -1108,7 +1108,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:139",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:179",
         "security": [
           {
             "bearer": []
@@ -1139,7 +1139,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:133",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:173",
         "security": [
           {
             "bearer": []
@@ -1170,7 +1170,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:119",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:159",
         "security": [
           {
             "bearer": []
@@ -1199,7 +1199,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:125",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:165",
         "security": [
           {
             "bearer": []
@@ -1230,7 +1230,44 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:147",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:187",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/clinical/licence/{id}/certificate": {
+      "get": {
+        "operationId": "Licence_certificate",
+        "tags": [
+          "Licence"
+        ],
+        "summary": "Certificate",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/clinical/licence.controller.ts:190",
         "security": [
           {
             "bearer": []
@@ -1267,7 +1304,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/licence.controller.ts:150",
+        "x-source": "apps/api/src/clinical/licence.controller.ts:193",
         "security": [
           {
             "bearer": []

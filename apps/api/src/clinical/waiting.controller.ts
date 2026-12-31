@@ -20,8 +20,8 @@ export class WaitingController {
   @Get() @RequirePermission('intake', 'read')
   async list(@CurrentPrincipal() p: Principal, @GrantedScopes() scopes: string[]) {
     requireClinical(scopes);
-    const r = await this.db.tx((c) => c.query<{ id: string; status: string; created_at: string; red_flag_rule_ids: string[]; priority: string; triaged: boolean; has_note: boolean }>('SELECT * FROM waiting_intakes(50)'), { userId: p.userId });
-    return { items: r.rows.map((x) => ({ id: x.id, status: x.status, createdAt: x.created_at, redFlag: x.red_flag_rule_ids.length > 0, labels: label(x.red_flag_rule_ids), priority: x.priority, triaged: x.triaged, hasNote: x.has_note })) };
+    const r = await this.db.tx((c) => c.query<{ id: string; status: string; created_at: string; red_flag_rule_ids: string[]; priority: string; triaged: boolean; has_note: boolean; assigned_to_me: boolean | null }>('SELECT * FROM waiting_intakes(50)'), { userId: p.userId });
+    return { items: r.rows.map((x) => ({ id: x.id, status: x.status, createdAt: x.created_at, redFlag: x.red_flag_rule_ids.length > 0, labels: label(x.red_flag_rule_ids), priority: x.priority, triaged: x.triaged, hasNote: x.has_note, assignedToMe: !!x.assigned_to_me })) };
   }
 
   @Get(':id') @RequirePermission('intake', 'read')

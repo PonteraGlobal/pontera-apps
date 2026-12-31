@@ -16,6 +16,22 @@ const lastFour = (s: string) => `••••${s.slice(-4)}`;
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** Practising licences: a doctor or nurse submits theirs, the Medical Director verifies it, and it must be renewed every year (placeholder rules: F-100). */
+const CERT_MIMES: Record<string, (b: Buffer) => boolean> = {
+  'application/pdf': (b) => b.subarray(0, 5).toString('latin1') === '%PDF-',
+  'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8,
+  'image/png': (b) => b.subarray(1, 4).toString('latin1') === 'PNG',
+};
+const MAX_CERT_BYTES = 2_500_000;
+/** A certificate must be a PDF, JPEG or PNG whose first bytes match what it says it is, and at most 2.5 MB. */
+function checkCertificate(c: { fileName: string; mimeType: string; dataBase64: string }) {
+  const check = CERT_MIMES[c.mimeType];
+  if (!check) throw new BadRequestException('the certificate must be a PDF, JPEG or PNG file');
+  const bytes = Buffer.from(c.dataBase64, 'base64');
+  if (bytes.length === 0 || bytes.length > MAX_CERT_BYTES) throw new BadRequestException('the certificate file must be smaller than 2.5 MB');
+  if (!check(bytes)) throw new BadRequestException('the file does not look like a real ' + c.mimeType.split('/')[1].toUpperCase());
+  return { name: c.fileName.replace(/[^\w.\- ()]/g, '_').slice(0, 120) || 'certificate', mime: c.mimeType, size: bytes.length };
+}
+
 @Injectable()
 export class LicenceService {
   constructor(@Inject(DB) private readonly db: Db, @Inject(CRYPTO) private readonly crypto: FieldCrypto, private readonly audit: AuditService) {}
@@ -47,13 +63,31 @@ export class LicenceService {
     return this.profile(p);
   }
 
+  private async docMeta(userId: string, ids: string[]) {
+    const r = await this.db.tx((c) => c.query<{ licence_id: string; file_name: string; size_bytes: number }>('SELECT licence_id, file_name, size_bytes FROM licence_doc_meta($1::uuid[])', [ids]), { userId });
+    return new Map(r.rows.map((d) => [d.licence_id, { fileName: d.file_name, sizeBytes: d.size_bytes }] as const));
+  }
+
+  /** The certificate file, Medical Director only, and every opening is audited. */
+  async certificate(p: Principal, id: string) {
+    this.director(p);
+    return this.db.tx(async (c) => {
+      const r = await c.query<{ user_id: string; file_name: string; mime: string; data_enc: Buffer }>('SELECT * FROM licence_doc_get($1)', [id]);
+      const d = r.rows[0];
+      await this.audit.record({ actorUserId: p.userId, actorRole: 'medical_director', action: 'licence.certificate_viewed', resourceType: 'licence', resourceId: id, outcome: d ? 'success' : 'denied', retentionClass: 'clinical_access' }, c);
+      if (!d) throw new NotFoundException('no certificate was uploaded for this licence');
+      return { fileName: d.file_name, mimeType: d.mime, dataBase64: this.crypto.decrypt(d.data_enc, `licence-doc:${d.user_id}`) };
+    }, { userId: p.userId });
+  }
+
   async mine(p: Principal) {
     const r = await this.db.tx((c) => c.query<{ id: string; role: string; body: string; licence_no_enc: Buffer; issued_on: string; expires_on: string; status: string; decision_note: string | null }>(
       `SELECT id, role, body, licence_no_enc, to_char(issued_on,'YYYY-MM-DD') AS issued_on, to_char(expires_on,'YYYY-MM-DD') AS expires_on, status, decision_note
          FROM practitioner_licences WHERE user_id=$1 ORDER BY expires_on DESC LIMIT 10`, [p.userId]), { userId: p.userId });
+    const docs = await this.docMeta(p.userId, r.rows.map((x) => x.id));
     const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
     const items = r.rows.map((l) => ({
-      id: l.id, role: l.role, body: l.body, number: lastFour(this.crypto.decrypt(l.licence_no_enc, `licence:${p.userId}`)), issuedOn: l.issued_on, expiresOn: l.expires_on,
+      id: l.id, certificate: docs.get(l.id) ?? null, role: l.role, body: l.body, number: lastFour(this.crypto.decrypt(l.licence_no_enc, `licence:${p.userId}`)), issuedOn: l.issued_on, expiresOn: l.expires_on,
       status: l.status, note: l.decision_note, inDate: l.issued_on <= today && l.expires_on >= today,
       daysLeft: Math.ceil((Date.parse(l.expires_on) - Date.parse(today)) / 86_400_000),
     }));
@@ -61,13 +95,18 @@ export class LicenceService {
     return { items, practising: !!cur, expiresOn: cur?.expiresOn ?? null, renewSoon: !!cur && cur.daysLeft <= LICENCE_RENEWAL_WARNING_DAYS, warnDays: LICENCE_RENEWAL_WARNING_DAYS };
   }
 
-  async submit(p: Principal, b: { licenceNo: string; issuedOn: string; expiresOn: string; evidenceRef?: string }) {
+  async submit(p: Principal, b: { licenceNo: string; issuedOn: string; expiresOn: string; evidenceRef?: string; certificate?: { fileName: string; mimeType: string; dataBase64: string } }) {
     const role = p.activeRole;
     if (!isPractising(role)) throw new ForbiddenException('doctors and nurses only');
     if (b.expiresOn <= b.issuedOn) throw new BadRequestException('the expiry date must be after the issue date');
     const id = await this.db.tx(async (c) => {
       const r = await c.query<{ id: string | null }>('SELECT licence_submit($1,$2,$3,$4::date,$5::date,$6) AS id',
         [role, LICENCE_BODIES[role], this.crypto.encrypt(b.licenceNo, `licence:${p.userId}`), b.issuedOn, b.expiresOn, b.evidenceRef ?? null]);
+      if (r.rows[0].id && b.certificate) {
+        const cert = checkCertificate(b.certificate);
+        const ok = await c.query<{ ok: boolean }>('SELECT licence_attach($1,$2,$3,$4,$5) AS ok', [r.rows[0].id, cert.name, cert.mime, cert.size, this.crypto.encrypt(b.certificate.dataBase64, `licence-doc:${p.userId}`)]);
+        if (!ok.rows[0].ok) throw new BadRequestException('the certificate could not be attached');
+      }
       if (!r.rows[0].id) throw new BadRequestException('this licence could not be submitted: it may already have expired, or its dates cover more than about a year');
       await this.audit.record({ actorUserId: p.userId, actorRole: role, action: 'licence.submitted', resourceType: 'licence', resourceId: r.rows[0].id, outcome: 'success', retentionClass: 'clinical_access' }, c);
       return r.rows[0].id;
@@ -83,6 +122,7 @@ export class LicenceService {
     this.director(p);
     const r = await this.db.tx((c) => c.query<{ id: string; user_id: string; role: string; body: string; licence_no_enc: Buffer; issued_on: string; expires_on: string; status: string; evidence_ref: string | null; phone_enc: Buffer }>(
       `SELECT id, user_id, role, body, licence_no_enc, to_char(issued_on,'YYYY-MM-DD') AS issued_on, to_char(expires_on,'YYYY-MM-DD') AS expires_on, status, evidence_ref, phone_enc FROM licence_list()`), { userId: p.userId });
+    const docs = await this.docMeta(p.userId, r.rows.map((x) => x.id));
     const names = new Map((await this.db.tx((c) => c.query<{ user_id: string; full_name_enc: Buffer }>('SELECT user_id, full_name_enc FROM practitioner_names($1::uuid[])', [r.rows.map((x) => x.user_id)]), { userId: p.userId })).rows.map((n) => [n.user_id, n.full_name_enc] as const));
     const today = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
     return {
@@ -92,7 +132,7 @@ export class LicenceService {
         let who = '••••'; try { who = lastFour(this.crypto.decrypt(l.phone_enc, 'users.phone')); } catch { /* unreadable */ }
         let no = '••••'; try { no = lastFour(this.crypto.decrypt(l.licence_no_enc, `licence:${l.user_id}`)); } catch { /* unreadable */ }
         let name: string | null = null; try { const e = names.get(l.user_id); if (e) name = this.crypto.decrypt(e, `practitioner:${l.user_id}`); } catch { /* unreadable */ }
-        return { id: l.id, name, role: l.role, body: l.body, phone: who, number: no, issuedOn: l.issued_on, expiresOn: l.expires_on, status: l.status, evidenceRef: l.evidence_ref, daysLeft, expired: daysLeft < 0, expiringSoon: daysLeft >= 0 && daysLeft <= LICENCE_RENEWAL_WARNING_DAYS };
+        return { id: l.id, name, certificate: docs.get(l.id) ?? null, role: l.role, body: l.body, phone: who, number: no, issuedOn: l.issued_on, expiresOn: l.expires_on, status: l.status, evidenceRef: l.evidence_ref, daysLeft, expired: daysLeft < 0, expiringSoon: daysLeft >= 0 && daysLeft <= LICENCE_RENEWAL_WARNING_DAYS };
       }),
     };
   }
@@ -138,7 +178,7 @@ export class LicenceController {
 
   @Post() @HttpCode(201) @RequirePermission('clinical', 'update')
   submit(@CurrentPrincipal() p: Principal, @Body() raw: unknown) {
-    const b = z.object({ licenceNo: z.string().trim().min(4).max(40), issuedOn: day, expiresOn: day, evidenceRef: z.string().trim().max(200).optional() }).safeParse(raw);
+    const b = z.object({ licenceNo: z.string().trim().min(4).max(40), issuedOn: day, expiresOn: day, evidenceRef: z.string().trim().max(200).optional(), certificate: z.object({ fileName: z.string().trim().min(1).max(200), mimeType: z.string().max(60), dataBase64: z.string().max(4_200_000) }).optional() }).safeParse(raw);
     if (!b.success) throw new BadRequestException('licence number (at least 4 characters), issue date and expiry date are required');
     return this.svc.submit(p, b.data);
   }
@@ -146,6 +186,9 @@ export class LicenceController {
   // Medical Director only. Not a matrix cell (the matrix gives the Medical Director governance reads): the service checks role and sign-in strength, as for second approvals.
   @Get('review') @AuthenticatedOnly()
   review(@CurrentPrincipal() p: Principal) { return this.svc.list(p); }
+
+  @Get(':id/certificate') @AuthenticatedOnly()
+  certificate(@CurrentPrincipal() p: Principal, @Param('id', ParseUUIDPipe) id: string) { return this.svc.certificate(p, id); }
 
   @Post(':id/decision') @HttpCode(200) @AuthenticatedOnly()
   decide(@CurrentPrincipal() p: Principal, @Param('id', ParseUUIDPipe) id: string, @Body() raw: unknown) {
