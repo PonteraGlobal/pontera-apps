@@ -28,7 +28,7 @@ import { ReminderWorker } from './workers/reminder.worker';
 import { MockProvider, PaymentProvider, PaystackProvider } from './payments/provider';
 import { PaymentsService } from './payments/payments.service';
 import { PaymentsController, WebhooksController } from './payments/payments.controller';
-import { CourierProvider, MockCourier } from './logistics/courier';
+import { CourierProvider, MockCourier, SendboxCourier } from './logistics/courier';
 import { LogisticsService } from './logistics/logistics.service';
 import { CourierWebhookController, MemberLogisticsController, OperationsController, PharmacyController, PharmacyReturnsController, PrescribingController } from './logistics/logistics.controller';
 import { DailyTelemedicine, MockTelemedicine, TelemedicineProvider } from './telemedicine/telemedicine';
@@ -57,6 +57,13 @@ function paymentProviderFor(env: Env): PaymentProvider {
   return env.PAYMENTS_PROVIDER === 'paystack' ? new PaystackProvider(env.PAYSTACK_SECRET_KEY!, undefined, env.WEB_ORIGIN) : new MockProvider(env.PAYMENTS_MOCK_SECRET, env.WEB_ORIGIN);
 }
 
+function makeCourier(env: Env): CourierProvider {
+  if (env.COURIER_PROVIDER !== 'sendbox') return new MockCourier(env.COURIER_MOCK_SECRET);
+  const base = env.SENDBOX_MODE === 'live' ? env.SENDBOX_LIVE_URL : env.SENDBOX_SANDBOX_URL;
+  return new SendboxCourier({ token: env.SENDBOX_ACCESS_TOKEN!, baseUrl: base, webhookToken: env.COURIER_WEBHOOK_TOKEN!, contactPhone: env.SENDBOX_CONTACT_PHONE,
+    callbackUrl: `${env.PUBLIC_API_URL!.replace(/\/$/, '')}/api/v1/webhooks/courier?t=${encodeURIComponent(env.COURIER_WEBHOOK_TOKEN!)}` });
+}
+
 @Module({})
 export class AppModule {
   /** Dependencies are injected so tests and environments can supply their own (DB, SMS sender). */
@@ -77,7 +84,7 @@ export class AppModule {
         { provide: SMS, useValue: sms },
         { provide: CHANNELS, useValue: opts.channels ?? [new SmsChannel(sms)] },
         { provide: PAYMENTS, useValue: opts.payments ?? paymentProviderFor(opts.env) },
-        { provide: COURIER, useValue: opts.courier ?? new MockCourier(opts.env.COURIER_MOCK_SECRET) },
+        { provide: COURIER, useValue: opts.courier ?? makeCourier(opts.env) },
         { provide: TELEMED, useValue: opts.telemedicine ?? telemedicineFor(opts.env) },
         { provide: GEO, useValue: opts.geo ?? (opts.env.GEO_PROVIDER === 'mapbox' ? new MapboxGeo(opts.env.MAPBOX_PUBLIC_TOKEN!) : new NullGeo()) },
         { provide: LAB, useValue: opts.lab ?? new MockLab(opts.env.LAB_MOCK_SECRET) },

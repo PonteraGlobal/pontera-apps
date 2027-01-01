@@ -24,7 +24,14 @@ const schema = z.object({
   PAYMENT_EMAIL_DOMAIN: z.string().default('example.com'),
   PAYSTACK_SECRET_KEY: z.string().optional(),   // test or live key; also the webhook signing key (Paystack signs with it)
   PAYMENTS_MOCK_SECRET: z.string().min(16).default('dev-only-mock-payments-secret'),
-  COURIER_PROVIDER: z.enum(['mock']).default('mock'),   // real API partner added behind CourierProvider when chosen
+  COURIER_PROVIDER: z.enum(['mock', 'sendbox']).default('mock'),   // 'sendbox' books real (staging) shipments
+  SENDBOX_ACCESS_TOKEN: z.string().optional(),
+  SENDBOX_MODE: z.enum(['staging', 'live']).default('staging'),
+  SENDBOX_SANDBOX_URL: z.string().url().default('https://sandbox.staging.sendbox.co/shipping'),
+  SENDBOX_LIVE_URL: z.string().url().default('https://live.sendbox.co/shipping'),
+  SENDBOX_CONTACT_PHONE: z.string().default('+2340000000000'),   // Pontera operations line shown to riders; replace with the real one
+  COURIER_WEBHOOK_TOKEN: z.string().min(24).optional(),      // secret in the callback URL (Sendbox does not sign callbacks)
+  PUBLIC_API_URL: z.string().url().optional(),               // where Sendbox can reach this API, e.g. https://api.pontera.example
   COURIER_MOCK_SECRET: z.string().min(16).default('dev-only-mock-courier-secret'),
   TELEMEDICINE_PROVIDER: z.enum(['mock', 'daily']).default('mock'),   // MyItura or another vendor added behind TelemedicineProvider when chosen
   TELEMEDICINE_MOCK_SECRET: z.string().min(16).default('dev-only-mock-telemed-secret'),
@@ -47,6 +54,9 @@ const schema = z.object({
   DAILY_API_KEY: z.string().optional(),
   DAILY_WEBHOOK_SECRET: z.string().optional(),     // base64 secret Daily gives when a webhook is created
 }).superRefine((v, ctx) => {
+  if (v.COURIER_PROVIDER === 'sendbox') {
+    for (const k of ['SENDBOX_ACCESS_TOKEN', 'COURIER_WEBHOOK_TOKEN', 'PUBLIC_API_URL'] as const) if (!v[k]) ctx.addIssue({ code: 'custom', path: [k], message: 'required when COURIER_PROVIDER=sendbox' });
+  }
   if (v.NODE_ENV === 'production' && v.COURIER_PROVIDER === 'mock') {
     ctx.addIssue({ code: 'custom', path: ['COURIER_PROVIDER'], message: 'mock courier is forbidden in production' });
   }

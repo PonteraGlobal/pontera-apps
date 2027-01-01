@@ -122,3 +122,7 @@ Mobile app shell, enrolment (agents, groups, dependants), consent module, pharma
 - The **Sendbox** documents: the page shared was Sandbox (sandbox.co.in, an Indian verification-API company) and the MyCoverGenius page was a product list; neither has what is needed to build the courier or insurer integrations.
 
 - **Security-key recovery:** what happens if an administrator loses every key (who may reset it, and how it is approved). Please also try the sign-in once with a physical security key.
+
+- **Sendbox handover proof (decision):** Sendbox cannot return our handover code, ID check or signature, so deliveries booked through it cannot complete under the current safety rules. Choose one: (a) the pharmacy or operations staff confirms the code the patient reads out, in our app; (b) ask Sendbox whether it has a delivery-code or signature feature we can use; (c) accept Sendbox's "delivered" alone for non-controlled medicines. I have built none of these.
+- **Sendbox staging:** its staging address presents the wrong security certificate. Ask Sendbox support, or confirm the correct staging address from the developer dashboard. Also needed: a public address where Sendbox can reach this API (`PUBLIC_API_URL`), a random `COURIER_WEBHOOK_TOKEN`, and Pontera's operations phone number for riders.
+- **MyCoverGenius:** the pages shared cover setup, keys, testing and errors only. The product and purchase pages (for the health products, their request and response details, and the webhook events) are still needed to build it.

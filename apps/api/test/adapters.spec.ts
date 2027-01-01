@@ -1,6 +1,7 @@
 import { createHmac } from 'crypto';
 import { SendchampSms } from '../src/auth/sendchamp';
 import { DailyTelemedicine } from '../src/telemedicine/telemedicine';
+import { SendboxCourier } from '../src/logistics/courier';
 import { loadEnv } from '../src/config/env';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -81,4 +82,43 @@ describe('provider settings', () => {
     expect(() => loadEnv({ ...base, TELEMEDICINE_PROVIDER: 'daily' } as NodeJS.ProcessEnv)).toThrow(/DAILY_API_KEY/);
     expect(loadEnv({ ...base, SMS_PROVIDER: 'sendchamp', SENDCHAMP_API_KEY: 'k', TELEMEDICINE_PROVIDER: 'daily', DAILY_API_KEY: 'k' } as NodeJS.ProcessEnv).SMS_PROVIDER).toBe('sendchamp');
   });
+});
+
+describe('SendboxCourier (mocked HTTP; no shipment is ever booked)', () => {
+  const job = { reference: 'D1', pickup: { name: 'Demo Pharmacy', addressText: '10 Allen Ave Ikeja', lat: 6.6, lon: 3.35 }, dropoff: { addressText: '5 Awolowo Rd Ikoyi', lat: 6.45, lon: 3.43 }, handover: { codeRequired: true as const, idCheck: true, signature: false, recipientMustBePatient: true } };
+  const make = (f: typeof fetch) => new SendboxCourier({ token: 'SB-TOKEN', baseUrl: 'https://sb.invalid/shipping', callbackUrl: 'https://api.invalid/api/v1/webhooks/courier?t=WH', webhookToken: 'WH-TOKEN-SECRET', contactPhone: '+2340000000000', fetchImpl: f });
+  it('quotes then books, with the token in the header only, and sends no patient or medicine detail', async () => {
+    const calls: Call[] = [];
+    const f = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return json(201, url.endsWith('/shipments') ? { code: '0001234567' } : { rates: [] }); }) as unknown as typeof fetch;
+    const r = await make(f).createJob(job);
+    expect(calls.map((c) => c.url)).toEqual(['https://sb.invalid/shipping/shipment_delivery_quote', 'https://sb.invalid/shipping/shipments']);
+    expect((calls[1].init.headers as Record<string, string>).Authorization).toBe('SB-TOKEN');
+    const body = String(calls[1].init.body);
+    expect(body).not.toContain('SB-TOKEN');
+    expect(JSON.parse(body).callback_url).toContain('/webhooks/courier');
+    expect(body).not.toMatch(/prescription|diagnos|patient/i);
+    expect(r.courierRef).toBe('0001234567');
+  });
+  it('fails without leaking the response body, and never books if the quote fails', async () => {
+    const calls: Call[] = [];
+    const f = (async (url: string, init: RequestInit) => { calls.push({ url, init }); return json(422, { detail: '5 Awolowo Rd Ikoyi' }); }) as unknown as typeof fetch;
+    await expect(make(f).createJob(job)).rejects.toThrow(/failed with 422$/);
+    expect(calls).toHaveLength(1);
+  });
+  it('accepts only the secret token; a callback counts only if Sendbox itself confirms the status', async () => {
+    const f = (async () => json(201, { status: { code: 'delivered' } })) as unknown as typeof fetch;
+    const c = make(f);
+    expect(c.verifySignature(Buffer.from('{}'), 'WH-TOKEN-SECRET')).toBe(true);
+    expect(c.verifySignature(Buffer.from('{}'), 'nope')).toBe(false);
+    expect(c.verifySignature(Buffer.from('{}'), undefined)).toBe(false);
+    const ev = c.parseEvent(Buffer.from(JSON.stringify({ code: '0001234567', status_code: 'delivered' })))!;
+    expect(ev).toMatchObject({ courierRef: '0001234567', status: 'delivered', idChecked: false, signed: false });
+    expect(await c.confirmEvent(ev)).toBe(true);
+    const lie = (async () => json(201, { status: { code: 'pending' } })) as unknown as typeof fetch;
+    expect(await make(lie).confirmEvent(ev)).toBe(false);
+    const down = (async () => { throw new Error('net'); }) as unknown as typeof fetch;
+    expect(await make(down).confirmEvent(ev)).toBe(false);
+    expect(c.parseEvent(Buffer.from('not json'))).toBeNull();
+  });
+  it('is marked not live', () => { expect(make(fetch).live).toBe(false); });
 });

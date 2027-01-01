@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, NotFoundException, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Req, Res } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, NotFoundException, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { AuthenticatedOnly, CurrentPrincipal, GrantedScopes, Public, RequirePermission } from '../rbac/rbac';
@@ -182,8 +182,8 @@ export class CourierWebhookController {
   constructor(private readonly logistics: LogisticsService) {}
 
   @Public() @Post('courier') @HttpCode(200)
-  async receive(@Req() req: { rawBody?: Buffer }, @Headers('x-courier-signature') sig: string | undefined, @Res({ passthrough: true }) res: Response) {
-    const r = await this.logistics.handleCourierWebhook(req.rawBody, sig);
+  async receive(@Req() req: { rawBody?: Buffer }, @Headers('x-courier-signature') sig: string | undefined, @Query('t') token: string | undefined, @Res({ passthrough: true }) res: Response) {
+    const r = await this.logistics.handleCourierWebhook(req.rawBody, sig ?? token);
     res.status(r.status);
     return { received: r.status === 200, outcome: r.outcome };
   }
