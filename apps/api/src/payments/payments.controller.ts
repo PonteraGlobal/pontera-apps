@@ -24,6 +24,13 @@ export class PaymentsController {
     return this.payments.initiate(p.userId, parsed.data.planCode, parsed.data.amountKobo);
   }
 
+  /** Called when the member returns from the payment page. The provider is asked; the browser's word is never taken. */
+  @Post('payments/:reference/confirm') @HttpCode(200) @RequirePermission('member_data', 'update')
+  confirm(@Param('reference') reference: string, @CurrentPrincipal() p: Principal) {
+    if (!/^PNT-[A-F0-9]{24}$/.test(reference)) throw new BadRequestException('bad reference');
+    return this.payments.confirmReturn(p.userId, reference);
+  }
+
   @Get('members/me/wallet') @RequirePermission('ledger', 'read')
   wallet(@CurrentPrincipal() p: Principal) { return this.payments.wallet(p.userId); }
 

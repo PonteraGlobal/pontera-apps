@@ -41,7 +41,21 @@ const VIEWS: View[] = ['home', 'care', 'cover', 'medicines', 'labs', 'family', '
 const fromHash = (): View => { const v = (typeof location !== 'undefined' ? location.hash : '').replace(/^#\/?/, '') as View; return VIEWS.includes(v) ? v : 'home'; };
 
 // ------------------------------------------------------------------ the member's app: register once, then a home page with a tile for each service
-export function MemberApp({ token, onChanged }: { token: string; onChanged: () => void }) {
+export function MemberApp(props: { token: string; onChanged: () => void }) {
+  const [note, setNote] = useState(''); const [bump, setBump] = useState(0);
+  // Back from the payment page: ask the server to check the payment with the provider (the address bar's word is never taken).
+  useEffect(() => {
+    const ref = new URLSearchParams(window.location.search).get('paid');
+    if (!ref) return;
+    window.history.replaceState(null, '', window.location.pathname + '#/cover');
+    api<{ outcome: string }>(`/api/v1/payments/${encodeURIComponent(ref)}/confirm`, { method: 'POST', token: props.token })
+      .then((r) => { setNote(r.outcome === 'cover_started' || r.outcome === 'cover_extended' ? 'Payment received. Your cover is updated.' : r.outcome === 'not_paid_yet' ? 'We have not received that payment yet. If you paid, wait a moment and open "My cover and contributions" again.' : r.outcome === 'duplicate_event' || r.outcome === 'already_settled' ? 'That payment was already recorded.' : 'Your payment needs a check by our team. You do not need to pay again.'); setBump((b) => b + 1); })
+      .catch((e) => setNote((e as Error).message));
+  }, [props.token]);
+  return <>{note && <section className="card" role="status" aria-live="polite"><strong>{note}</strong></section>}<MemberInner key={bump} {...props} /></>;
+}
+
+function MemberInner({ token, onChanged }: { token: string; onChanged: () => void }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [ref, setRef] = useState<Reference | null>(null);
   const [error, setError] = useState('');

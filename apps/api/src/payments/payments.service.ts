@@ -1,10 +1,12 @@
-import { BadRequestException, HttpException, Inject, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException, HttpException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { CONTRIBUTION_LIMITS, PLACEHOLDER_RULES, coverDaysFor } from '@pontera/shared';
-import { DB, PAYMENTS } from '../common/tokens';
+import { DB, ENV, PAYMENTS } from '../common/tokens';
+import { Env } from '../config/env';
 import { Db } from '../db/db.service';
 import { AuditService } from '../audit/audit.service';
 import { PaymentEvent, PaymentProvider } from './provider';
+import { sha256Hex } from '../common/crypto';
 import { lagosToday } from '../members/members.controller';
 
 const MAX_OPEN_INTENTS_PER_HOUR = 5;
@@ -16,7 +18,8 @@ export type SettleOutcome = 'cover_started' | 'cover_extended' | 'held_for_revie
 
 @Injectable()
 export class PaymentsService {
-  constructor(@Inject(DB) private readonly db: Db, @Inject(PAYMENTS) readonly provider: PaymentProvider, private readonly audit: AuditService) {}
+  constructor(@Inject(DB) private readonly db: Db, @Inject(PAYMENTS) readonly provider: PaymentProvider, private readonly audit: AuditService, @Inject(ENV) env: Env) { this.emailDomain = env.PAYMENT_EMAIL_DOMAIN; }
+  private readonly emailDomain: string;
 
   listPlans() {
     return this.db.query(`SELECT code, name, amount_kobo AS "amountKobo", currency, period_days AS "periodDays", status FROM plans WHERE active ORDER BY amount_kobo`);
@@ -47,7 +50,7 @@ export class PaymentsService {
 
     try {
       // No personal data goes to the provider: the email is a synthetic address derived from our own reference.
-      const r = await this.provider.initialize({ reference, amountKobo: intent.amountKobo, currency: intent.currency, email: `${reference.toLowerCase()}@payments.pontera.invalid` });
+      const r = await this.provider.initialize({ reference, amountKobo: intent.amountKobo, currency: intent.currency, email: `${reference.toLowerCase()}@${this.emailDomain}` });
       return { reference, ...intent, authorizationUrl: r.authorizationUrl, provider: this.provider.name, live: this.provider.live };
     } catch {
       await this.db.tx((c) => c.query(`UPDATE payment_intents SET status='failed' WHERE reference=$1 AND status='initiated'`, [reference]), { userId });
@@ -105,6 +108,20 @@ export class PaymentsService {
       }, c);
       return row.outcome;
     });
+  }
+
+  /**
+   * The member came back from the provider's page. Ask the provider whether THEIR reference was really paid and, if so, settle it
+   * through the same path as a webhook (same dedupe key, so a webhook arriving later changes nothing). Needs no public web address.
+   */
+  async confirmReturn(userId: string, reference: string): Promise<{ outcome: string }> {
+    const intent = await this.ownIntent(userId, reference);
+    if (!intent) throw new NotFoundException();
+    const c = await this.provider.confirm(reference);
+    if (!c) throw new BadRequestException('this payment provider cannot be asked to confirm');
+    if (!c.paid) return { outcome: 'not_paid_yet' };
+    const outcome = await this.applyEvent({ provider: this.provider.name, eventKey: `charge.success:verify-${reference}`, type: 'charge.success', reference, amountKobo: c.amountKobo, currency: c.currency, payloadSha256: sha256Hex(`verify:${reference}:${c.amountKobo}`) });
+    return { outcome };
   }
 
   async wallet(userId: string) {

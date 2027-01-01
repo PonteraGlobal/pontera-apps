@@ -56,8 +56,8 @@ export class MockProvider implements PaymentProvider {
  */
 export class PaystackProvider implements PaymentProvider {
   readonly name = 'paystack' as const;
-  readonly live = false;     // flips to true only after a real test-mode round trip is evidenced
-  constructor(private readonly secretKey: string, private readonly fetchImpl: typeof fetch = fetch) {}
+  readonly live = true;      // the real Paystack service (a test-mode key moves no real money; the key itself says which mode)
+  constructor(private readonly secretKey: string, private readonly fetchImpl: typeof fetch = fetch, private readonly returnTo?: string) {}
 
   private async call(path: string, init?: RequestInit) {
     const res = await this.fetchImpl(`https://api.paystack.co${path}`, {
@@ -69,7 +69,7 @@ export class PaystackProvider implements PaymentProvider {
 
   async initialize(req: InitRequest): Promise<InitResult> {
     const r = await this.call('/transaction/initialize', {
-      method: 'POST', body: JSON.stringify({ email: req.email, amount: req.amountKobo, currency: req.currency, reference: req.reference }),
+      method: 'POST', body: JSON.stringify({ email: req.email, amount: req.amountKobo, currency: req.currency, reference: req.reference, ...(this.returnTo ? { callback_url: `${this.returnTo}/?paid=${encodeURIComponent(req.reference)}` } : {}) }),
     });
     const url = r.data?.authorization_url;
     if (!r.status || typeof url !== 'string') throw new Error('paystack initialize returned no authorization url');

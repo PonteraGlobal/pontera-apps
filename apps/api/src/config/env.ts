@@ -20,6 +20,8 @@ const schema = z.object({
   WORKERS_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   WEB_ORIGIN: z.string().url().default('http://localhost:3001'),
   PAYMENTS_PROVIDER: z.enum(['mock', 'paystack']).default('mock'),
+  // Paystack insists on a valid-looking email. We send a made-up one per payment so no personal data leaves; example.com is reserved (no mailbox). Set to a Pontera-owned domain for real receipts.
+  PAYMENT_EMAIL_DOMAIN: z.string().default('example.com'),
   PAYSTACK_SECRET_KEY: z.string().optional(),   // test or live key; also the webhook signing key (Paystack signs with it)
   PAYMENTS_MOCK_SECRET: z.string().min(16).default('dev-only-mock-payments-secret'),
   COURIER_PROVIDER: z.enum(['mock']).default('mock'),   // real API partner added behind CourierProvider when chosen
@@ -34,6 +36,8 @@ const schema = z.object({
   LAB_PROVIDER: z.enum(['mock']).default('mock'),   // a real lab partner is added behind LabProvider when chosen
   LAB_MOCK_SECRET: z.string().min(16).default('dev-only-mock-lab-secret'),
   SMS_PROVIDER: z.enum(['stub', 'sendchamp']).default('stub'),   // 'sendchamp' SENDS REAL SMS and costs money
+  // Comma-separated phone numbers (+234...) that may receive REAL texts while developing. Everyone else is printed to the console, never sent.
+  SMS_REAL_ALLOWLIST: z.string().optional(),
   SENDCHAMP_API_KEY: z.string().optional(),
   SENDCHAMP_BASE_URL: z.string().url().default('https://api.sendchamp.com/api/v1'),
   SENDCHAMP_SENDER_ID: z.string().min(3).max(11).default('Sendchamp'),   // register 'Pontera' with Sendchamp, then set it here

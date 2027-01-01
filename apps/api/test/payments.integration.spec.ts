@@ -315,6 +315,28 @@ describe('mock completion (dev only)', () => {
   });
 });
 
+describe('confirming on return from the payment page (no public web address needed)', () => {
+  it('asks the provider, settles once, and never believes the browser; unpaid and other members\' references do nothing', async () => {
+    let paid = false;
+    const mock = new MockProvider('s'.repeat(32), 'http://localhost:3001');
+    const fake: PaymentProvider = Object.assign(Object.create(mock), { name: 'paystack', confirm: async (_ref: string) => ({ paid, amountKobo: 50000, currency: 'NGN' }) });
+    const h2 = await bootApp({ payments: fake });
+    try {
+      const mk = async () => { const u = await seedUser(h2, ['member']); const s = await h2.app.get(SessionService).create(u.id, ['otp'], null); return { id: u.id, auth: { Authorization: `Bearer ${s.token}` } }; };
+      const m = await mk(), other = await mk();
+      const api = () => request(h2.app.getHttpServer());
+      const plan = (await api().get('/api/v1/plans').set(m.auth).expect(200)).body[0].code;
+      const ref = (await api().post('/api/v1/payments').set(m.auth).send({ planCode: plan, amountKobo: 50000 }).expect(201)).body.reference;
+      await api().post(`/api/v1/payments/${ref}/confirm`).set(other.auth).expect(404);                                  // not their payment
+      await api().post('/api/v1/payments/not-a-reference/confirm').set(m.auth).expect(400);
+      expect((await api().post(`/api/v1/payments/${ref}/confirm`).set(m.auth).expect(200)).body.outcome).toBe('not_paid_yet');
+      paid = true;
+      expect((await api().post(`/api/v1/payments/${ref}/confirm`).set(m.auth).expect(200)).body.outcome).toBe('cover_started');
+      expect((await api().post(`/api/v1/payments/${ref}/confirm`).set(m.auth).expect(200)).body.outcome).toBe('duplicate_event');
+    } finally { await h2.close(); }
+  });
+});
+
 describe('Paystack adapter (structure; no live call is made)', () => {
   const key = 'sk_test_example_key';
   it('verifies signatures the way Paystack documents (HMAC-SHA512 of the raw body)', () => {
@@ -324,7 +346,7 @@ describe('Paystack adapter (structure; no live call is made)', () => {
     expect(p.verifySignature(body, good)).toBe(true);
     expect(p.verifySignature(body, good.slice(1) + '0')).toBe(false);
     expect(p.verifySignature(body, undefined)).toBe(false);
-    expect(p.live).toBe(false);
+    expect(p.live).toBe(true);     // real Paystack (a test-mode key moves no real money)
   });
   it('sends the amount in kobo with a synthetic email, and parses initialize and verify responses', async () => {
     const calls: { url: string; body?: string; auth?: string }[] = [];

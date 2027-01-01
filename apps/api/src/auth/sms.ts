@@ -31,3 +31,18 @@ export class DevConsoleSmsSender implements SmsSender {
     console.log(`[DEV SMS - not sent to a real phone] to=${to} :: ${body}`);
   }
 }
+
+/**
+ * DEVELOPMENT SAFETY. Wraps the real sender so that real texts go ONLY to numbers listed in SMS_REAL_ALLOWLIST (the developer's own
+ * phones). Every other number, such as the made-up demo staff numbers that may belong to strangers, is printed to the console and
+ * never sent. With an empty list nothing real is sent at all. Not used in production (main.ts / env.ts).
+ */
+export class AllowlistSms implements SmsSender {
+  readonly live = true;
+  private readonly allowed: Set<string>;
+  constructor(private readonly real: SmsSender, allowed: string[], private readonly fallback: SmsSender = new DevConsoleSmsSender()) { this.allowed = new Set(allowed); }
+  async send(to: string, body: string): Promise<void> {
+    if (this.allowed.has(to)) return this.real.send(to, body);
+    return this.fallback.send(to, body);
+  }
+}

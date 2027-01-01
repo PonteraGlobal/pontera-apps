@@ -1958,7 +1958,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/payments/payments.controller.ts:30",
+        "x-source": "apps/api/src/payments/payments.controller.ts:37",
         "security": [
           {
             "bearer": []
@@ -3058,7 +3058,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/payments/payments.controller.ts:27",
+        "x-source": "apps/api/src/payments/payments.controller.ts:34",
         "security": [
           {
             "bearer": []
@@ -3472,6 +3472,46 @@
         }
       }
     },
+    "/api/v1/payments/{reference}/confirm": {
+      "post": {
+        "operationId": "Payments_confirm",
+        "tags": [
+          "Payments"
+        ],
+        "summary": "Called when the member returns from the payment page. The provider is asked; the browser's word is never taken.",
+        "parameters": [
+          {
+            "name": "reference",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/payments/payments.controller.ts:28",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-permission": {
+          "domain": "member_data",
+          "action": "update"
+        }
+      }
+    },
     "/api/v1/payments/{reference}/mock-complete": {
       "post": {
         "operationId": "Payments_mockComplete",
@@ -3500,7 +3540,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/payments/payments.controller.ts:41",
+        "x-source": "apps/api/src/payments/payments.controller.ts:48",
         "security": [
           {
             "bearer": []
@@ -3902,7 +3942,7 @@
             "description": "Success"
           }
         },
-        "x-source": "apps/api/src/payments/payments.controller.ts:59",
+        "x-source": "apps/api/src/payments/payments.controller.ts:66",
         "security": [],
         "x-access": "public (no sign-in; partner webhooks are verified by signature)"
       }

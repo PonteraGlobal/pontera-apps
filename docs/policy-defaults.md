@@ -44,3 +44,16 @@ Built: the 3-failure limit, no automatic handling of controlled drugs, the 15-da
 | Wait estimate | 10 minutes per consultation per doctor on duty | A guess; replace with measured times (F-98) |
 | Doctor and nurse licences | Verified by the Medical Director; at most about a year; warning 30 days before expiry; required for duty, consultations, prescribing and triage | Annual practising licence renewal for Nigerian doctors (MDCN) and nurses (NMCN); no register lookup (F-100) |
 | Delivery address | Asked only after a prescription exists | Owner's instruction (F-99) |
+
+## Set from similar businesses on the owner's instruction (1 Jan 2027: "find similar and familiar businesses and use their rules")
+These are benchmark defaults, not approved rules. The business will correct them. Sources are public models, named so the owner can judge the fit.
+
+| Area | Default used | Modelled on |
+|---|---|---|
+| Contribution | Member chooses amount and rhythm (daily, weekly, monthly); cover is bought in proportion at the plan's daily rate; a reminder goes out the day before cover ends; a grace period keeps emergency care available after a missed payment | Pay-as-you-go micro-health cover such as Hygeia/Leadway micro plans, and Kenya's M-TIBA wallet |
+| Waiting periods | Emergency care at once; other care after the waiting days already set in the rules file | NHIA Basic Health Care Provision Fund, HMO practice |
+| Dependants (decision recorded, NOT built) | One family cover: the member plus a spouse and up to 4 children under 18 are covered by the member's contribution; the member (guardian) asks for care on a dependant's behalf; an adult dependant must agree for themselves; each dependant's consultations appear in the member's history under the dependant's name | NHIA / NHIS family rule (principal, spouse, up to 4 children under 18) |
+| Triage priority | Emergency, urgent, routine, in that order, with the nurse able to raise a case; emergencies jump the queue | Manchester Triage System categories (simplified to three) |
+| Controlled drugs | Only a doctor with a verified licence, only from a pharmacy with a controlled authorisation, a second approval before routing, handover to the patient in person with ID | Pharmacists Council of Nigeria / NAFDAC controlled-drug rules as generally described |
+| Consent wording | Separate, plain-language consents for care, SMS contact, sharing with the pharmacy and courier, and lab results; each can be withdrawn at any time | NDPA 2023 consent principles and common telehealth apps |
+| Doctor licence | MDCN licence renewed each calendar year (1 Jan to 31 Dec); certificate uploaded; Medical Director verifies | MDCN annual practising licence |

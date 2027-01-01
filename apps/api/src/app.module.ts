@@ -53,7 +53,7 @@ function telemedicineFor(env: Env): TelemedicineProvider {
 }
 
 function paymentProviderFor(env: Env): PaymentProvider {
-  return env.PAYMENTS_PROVIDER === 'paystack' ? new PaystackProvider(env.PAYSTACK_SECRET_KEY!) : new MockProvider(env.PAYMENTS_MOCK_SECRET, env.WEB_ORIGIN);
+  return env.PAYMENTS_PROVIDER === 'paystack' ? new PaystackProvider(env.PAYSTACK_SECRET_KEY!, undefined, env.WEB_ORIGIN) : new MockProvider(env.PAYMENTS_MOCK_SECRET, env.WEB_ORIGIN);
 }
 
 @Module({})

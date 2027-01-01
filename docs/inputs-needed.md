@@ -115,3 +115,8 @@ Mobile app shell, enrolment (agents, groups, dependants), consent module, pharma
 - Wording and timing of the cover-due text (currently: the day before cover ends, then once per period for up to 30 days) and of the address chase (once after 24 hours).
 - Who may set a duty rota for others (today each clinician plans their own shifts).
 - Whether members should be charged automatically (needs a Paystack card-on-file decision and card-saving consent).
+
+## Added 1 Jan 2027
+- **Your own phone number** (for `SMS_REAL_ALLOWLIST`) so real texts can be tried safely. Until then nothing real is sent.
+- A **Sendchamp sender name** approved for "Pontera" (texts currently go out under the default sender).
+- The **Sendbox** documents: the page shared was Sandbox (sandbox.co.in, an Indian verification-API company) and the MyCoverGenius page was a product list; neither has what is needed to build the courier or insurer integrations.
