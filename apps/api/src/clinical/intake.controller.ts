@@ -10,7 +10,7 @@ import { CurrentPrincipal, RequirePermission } from '../rbac/rbac';
 import { Principal } from '../auth/session.service';
 
 const RULES = PLACEHOLDER_RED_FLAGS;
-const body = z.object({ complaint: z.string().trim().min(3).max(MAX_SCREEN_CHARS) });
+const body = z.object({ complaint: z.string().trim().min(3).max(MAX_SCREEN_CHARS), dependantId: z.string().uuid().optional() });
 
 /**
  * Rules-only intake (IF Step 7: "deliver the rules-only intake first"). No AI is involved.
@@ -35,10 +35,15 @@ export class IntakeController {
     const status = screen.flagged ? 'red_flag_escalated' : 'awaiting_clinician_review';
 
     const id = await this.db.tx(async (c) => {
+      // Asking for care on a dependant's behalf: the dependant must be the caller's own, active (row-level security lets a guardian see only their own).
+      if (parsed.data.dependantId) {
+        const dep = await c.query(`SELECT 1 FROM dependants WHERE id=$1 AND status='active'`, [parsed.data.dependantId]);
+        if (!dep.rowCount) throw new BadRequestException('that dependant is not on your family list');
+      }
       const ins = await c.query<{ id: string }>(
-        `INSERT INTO intakes(member_user_id, complaint_enc, status, screen_rules_version, screen_rules_status, red_flag_rule_ids)
-         VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-        [p.userId, this.crypto.encrypt(parsed.data.complaint, `intake:${p.userId}`), status, screen.rulesVersion, screen.rulesStatus, screen.matchedRuleIds]);
+        `INSERT INTO intakes(member_user_id, complaint_enc, status, screen_rules_version, screen_rules_status, red_flag_rule_ids, dependant_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [p.userId, this.crypto.encrypt(parsed.data.complaint, `intake:${p.userId}`), status, screen.rulesVersion, screen.rulesStatus, screen.matchedRuleIds, parsed.data.dependantId ?? null]);
       const intakeId = ins.rows[0].id;
       if (screen.flagged) {
         await c.query(
@@ -51,7 +56,7 @@ export class IntakeController {
       await this.audit.record({
         actorUserId: p.userId, actorRole: p.activeRole, action: screen.flagged ? 'intake.red_flag' : 'intake.created',
         resourceType: 'intake', resourceId: intakeId, outcome: 'success', retentionClass: 'clinical_access',
-        metadata: { ruleIds: screen.matchedRuleIds, rulesVersion: screen.rulesVersion },
+        metadata: { ruleIds: screen.matchedRuleIds, rulesVersion: screen.rulesVersion, forDependant: !!parsed.data.dependantId },
       }, c);
       return intakeId;
     }, { userId: p.userId });

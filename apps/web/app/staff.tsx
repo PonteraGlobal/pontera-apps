@@ -25,7 +25,9 @@ const plusDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().s
 
 // ------------------------------------------------------------------ physician
 interface Waiting { id: string; createdAt: string; redFlag: boolean; labels: string[]; status: string; priority: 'emergency' | 'urgent' | 'routine'; triaged: boolean; hasNote: boolean; assignedToMe?: boolean }
-interface Consultation { id: string; intakeId: string; channel: string; sessionState: string; startedAt: string }
+interface PatientInfo { forDependant: boolean; name?: string; relationship?: string; ageYears?: number }
+const patientLine = (p?: PatientInfo) => (p?.forDependant ? `For ${p.name} (${p.relationship}, ${p.ageYears} years) — the member is the guardian` : 'For the member');
+interface Consultation { patient?: PatientInfo; id: string; intakeId: string; channel: string; sessionState: string; startedAt: string }
 interface RxRow { id: string; status: string; drugClass: string; controlled: boolean; issuedAt: string; pharmacy: string | null }
 
 export function PhysicianConsole({ token }: { token: string }) {
@@ -33,7 +35,7 @@ export function PhysicianConsole({ token }: { token: string }) {
   const cons = useFeed<Consultation[]>(token, '/api/v1/clinical/consultations');
   const rxs = useFeed<RxRow[]>(token, '/api/v1/clinical/prescriptions');
   const labs = useFeed<LabRow[]>(token, '/api/v1/clinical/lab-orders');
-  const [read, setRead] = useState<{ id: string; complaint: string; triageNote: string | null } | null>(null);
+  const [read, setRead] = useState<{ id: string; complaint: string; triageNote: string | null; patient?: PatientInfo } | null>(null);
   const [room, setRoom] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [note, setNote] = useState('');
@@ -42,7 +44,7 @@ export function PhysicianConsole({ token }: { token: string }) {
     setError(''); setNote('');
     try { await fn(); await Promise.all([waiting.refresh(), cons.refresh(), rxs.refresh()]); } catch (e) { setError((e as Error).message); }
   }
-  const review = (id: string) => act(async () => { const d = await api<{ complaint: string; triageNote: string | null }>(`/api/v1/clinical/waiting/${id}`, { token }); setRead({ id, complaint: d.complaint, triageNote: d.triageNote }); });
+  const review = (id: string) => act(async () => { const d = await api<{ complaint: string; triageNote: string | null; patient?: PatientInfo }>(`/api/v1/clinical/waiting/${id}`, { token }); setRead({ id, patient: d.patient, complaint: d.complaint, triageNote: d.triageNote }); });
   const start = (id: string) => act(async () => { await api('/api/v1/clinical/consultations', { method: 'POST', token, body: { intakeId: id } }); setRead(null); });
   const open = (id: string, mode: 'video' | 'voice') => act(() => api(`/api/v1/clinical/consultations/${id}/session`, { method: 'POST', token, body: { mode } }));
   const join = (id: string) => act(async () => {
@@ -66,7 +68,7 @@ export function PhysicianConsole({ token }: { token: string }) {
         {shown.map((w) => (
           <article key={w.id} className="card" aria-label="Waiting patient">
             <p><span className={`pri ${w.priority}`}>{w.priority}</span> {w.assignedToMe ? <strong>Sent to you</strong> : <span className="muted">Open to any doctor</span>} · {w.redFlag ? <strong>{w.labels.join(', ')}</strong> : 'No red flags'} · sent {when(w.createdAt)}{w.triaged ? ' · triaged by a nurse' : ' · not triaged yet'}{w.hasNote ? ' · has a note' : ''}</p>
-            {read?.id === w.id && <><blockquote>{read.complaint}</blockquote>{read.triageNote && <p className="note"><strong>Nurse's note:</strong> {read.triageNote}</p>}</>}
+            {read?.id === w.id && <><p><strong>{patientLine(read.patient)}</strong></p><blockquote>{read.complaint}</blockquote>{read.triageNote && <p className="note"><strong>Nurse's note:</strong> {read.triageNote}</p>}</>}
             <div className="row">
               {read?.id !== w.id && <button className="secondary" onClick={() => review(w.id)}>Read what they wrote</button>}
               <button onClick={() => start(w.id)}>Start consultation</button>
@@ -82,7 +84,7 @@ export function PhysicianConsole({ token }: { token: string }) {
         {cons.data?.length === 0 && <p className="muted">No open consultations.</p>}
         {cons.data?.map((c) => (
           <article key={c.id} className="card" aria-label="Consultation">
-            <p>Started {when(c.startedAt)} · call: <strong>{c.sessionState === 'none' ? 'not opened' : c.sessionState === 'created' ? `${c.channel} ready, waiting for the patient` : `${c.channel} (${c.sessionState})`}</strong></p>
+            <p><strong>{patientLine(c.patient)}</strong><br />Started {when(c.startedAt)} · call: <strong>{c.sessionState === 'none' ? 'not opened' : c.sessionState === 'created' ? `${c.channel} ready, waiting for the patient` : `${c.channel} (${c.sessionState})`}</strong></p>
             {room === c.id && <CallRoom who="You" other="Patient" onLeave={() => setRoom(null)} />}
             <div className="row">
               {c.sessionState === 'none'

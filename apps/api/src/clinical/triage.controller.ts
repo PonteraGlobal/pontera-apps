@@ -93,14 +93,17 @@ export class MemberQueueController {
   @Get('history') @RequirePermission('intake', 'read')
   async history(@CurrentPrincipal() p: Principal, @GrantedScopes() scopes: string[]) {
     if (!scopes.includes('own')) throw new ForbiddenException('members only');
-    const r = await this.db.tx((c) => c.query<{ intake_id: string; created_at: string; intake_status: string; complaint_enc: Buffer; consultation_id: string | null; consultation_status: string | null; started_at: string | null; ended_at: string | null; doctor_id: string | null; doctor_name_enc: Buffer | null; prescriptions: number | null }>('SELECT * FROM my_history(30)'), { userId: p.userId });
+    const r = await this.db.tx((c) => c.query<{ intake_id: string; created_at: string; intake_status: string; complaint_enc: Buffer; consultation_id: string | null; consultation_status: string | null; started_at: string | null; ended_at: string | null; doctor_id: string | null; doctor_name_enc: Buffer | null; prescriptions: number | null; dependant_id: string | null }>('SELECT * FROM my_history(30)'), { userId: p.userId });
+    const deps = new Map((await this.db.tx((c) => c.query<{ id: string; full_name_enc: Buffer; relationship: string }>(`SELECT id, full_name_enc, relationship FROM dependants`), { userId: p.userId })).rows.map((d) => [d.id, d] as const));
     return {
       items: r.rows.map((x) => {
         let text = ''; try { text = this.crypto.decrypt(x.complaint_enc, `intake:${p.userId}`); } catch { /* unreadable */ }
         const main = /^Main concern: (.*)$/m.exec(text)?.[1] ?? text.slice(0, 120);
         let doctor: string | null = null; try { if (x.doctor_name_enc && x.doctor_id) doctor = this.crypto.decrypt(x.doctor_name_enc, `practitioner:${x.doctor_id}`); } catch { /* unreadable */ }
         const state = x.consultation_status === 'completed' ? 'completed' : x.consultation_status === 'in_progress' ? 'with_doctor' : x.intake_status === 'reviewed' ? 'reviewed' : 'waiting';
-        return { id: x.intake_id, madeAt: x.created_at, summary: main, state, doctor, consultationStartedAt: x.started_at, consultationEndedAt: x.ended_at, prescriptions: x.prescriptions ?? 0 };
+        const dep = x.dependant_id ? deps.get(x.dependant_id) : undefined;
+        let forWho: string | null = null; try { if (dep) forWho = `${this.crypto.decrypt(dep.full_name_enc, `dependant:${dep.id}:name`)} (${dep.relationship})`; } catch { /* unreadable */ }
+        return { id: x.intake_id, forWho, madeAt: x.created_at, summary: main, state, doctor, consultationStartedAt: x.started_at, consultationEndedAt: x.ended_at, prescriptions: x.prescriptions ?? 0 };
       }),
     };
   }

@@ -14,7 +14,7 @@ interface Board {
 
 export function TriageDesk({ token, canDecide = true }: { token: string; canDecide?: boolean }) {
   const feed = useFeed<Board>(token, '/api/v1/clinical/triage/board', 6000);
-  const [open, setOpen] = useState<{ id: string; complaint: string } | null>(null);
+  const [open, setOpen] = useState<{ id: string; complaint: string; who?: string } | null>(null);
   const [priority, setPriority] = useState<'emergency' | 'urgent' | 'routine'>('routine');
   const [doctor, setDoctor] = useState(''); const [note, setNote] = useState('');
   const [error, setError] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
@@ -22,7 +22,7 @@ export function TriageDesk({ token, canDecide = true }: { token: string; canDeci
 
   async function read(id: string, suggested: 'emergency' | 'urgent' | 'routine') {
     setError(''); setMsg('');
-    try { const d = await api<{ complaint: string }>(`/api/v1/clinical/waiting/${id}`, { token }); setOpen({ id, complaint: d.complaint }); setPriority(suggested); setDoctor(''); setNote(''); }
+    try { const d = await api<{ complaint: string; patient?: { forDependant: boolean; name?: string; relationship?: string; ageYears?: number } }>(`/api/v1/clinical/waiting/${id}`, { token }); setOpen({ id, complaint: d.complaint, who: d.patient?.forDependant ? `For ${d.patient.name} (${d.patient.relationship}, ${d.patient.ageYears} years)` : undefined }); setPriority(suggested); setDoctor(''); setNote(''); }
     catch (e) { setError((e as Error).message); }
   }
   async function send(e: FormEvent) {
@@ -60,7 +60,7 @@ export function TriageDesk({ token, canDecide = true }: { token: string; canDeci
       {open && (
         <div className="card" role="dialog" aria-label="Triage a patient">
           <p className="muted">The patient wrote (opening this is recorded in the audit log):</p>
-          <blockquote>{open.complaint}</blockquote>
+          {open.who && <p><strong>{open.who}</strong></p>}<blockquote>{open.complaint}</blockquote>
           {canDecide ? (
             <form onSubmit={send}>
               <p style={{ margin: '8px 0 0', fontWeight: 600 }}>How urgent is it?</p>

@@ -115,7 +115,7 @@ export class LogisticsService {
         lagosToday(), { category: 'general_illness', urgency: row.red_flag ? 'emergency' : 'non_emergency' });
       if (!d.allowed) throw new ConflictException({ message: 'member is not covered for this consultation', reason: d.reason, availableFrom: d.availableFrom ?? null });
       try {
-        const r = await c.query<{ id: string }>(`INSERT INTO consultations(intake_id, member_user_id, physician_user_id) VALUES ($1,$2,$3) RETURNING id`, [intakeId, row.member_user_id, p.userId]);
+        const r = await c.query<{ id: string }>(`INSERT INTO consultations(intake_id, member_user_id, physician_user_id, dependant_id) VALUES ($1,$2,$3, intake_dependant($1)) RETURNING id`, [intakeId, row.member_user_id, p.userId]);
         await this.audit.record({ actorUserId: p.userId, actorRole: 'physician', action: 'consultation.started', resourceType: 'consultation', resourceId: r.rows[0].id, outcome: 'success', retentionClass: 'clinical_access', metadata: { emergency: row.red_flag } }, c);
         return { id: r.rows[0].id, channel: 'not_live_placeholder' };
       } catch (e) {
@@ -181,8 +181,8 @@ export class LogisticsService {
         : await this.routeInTx(c, id, ctx.address, decision.controlled, ctx.preferred, []);
       await c.query(
         `INSERT INTO prescriptions(id, consultation_id, member_user_id, physician_user_id, items_enc, drug_class, controlled, days_supply, refills, delivery,
-                                   policy_version, policy_status, requirements, delivery_enc, status, pharmacy_id, route_reason, expires_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17, now() + make_interval(days => $18))`,
+                                   policy_version, policy_status, requirements, delivery_enc, status, pharmacy_id, route_reason, expires_at, dependant_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14,$15,$16,$17, now() + make_interval(days => $18), (SELECT dependant_id FROM consultations WHERE id=$2))`,
         [id, consultationId, con.member_user_id, p.userId, this.crypto.encrypt(JSON.stringify(b.items), `rx:${id}:items`), b.drugClass, decision.controlled, b.daysSupply, b.refills, b.delivery,
           decision.policyVersion, decision.policyStatus, JSON.stringify(decision.requirements), ctx.address ? this.crypto.encrypt(JSON.stringify(ctx.address), `rx:${id}:dropoff`) : null,
           route.status, route.pharmacyId, route.reason, decision.requirements.validityDays]);
@@ -260,9 +260,20 @@ export class LogisticsService {
 
   /** The physician's own open consultations, with what is needed to run the visit. No patient identity. */
   async openConsultations(userId: string) {
-    return this.db.tx((c) => c.query(
-      `SELECT id, intake_id AS "intakeId", channel, session_state AS "sessionState", started_at AS "startedAt"
-       FROM consultations WHERE physician_user_id=$1 AND status='in_progress' ORDER BY started_at DESC LIMIT 50`, [userId]).then((r) => r.rows), { userId });
+    return this.db.tx(async (c) => {
+      const rows = (await c.query<{ id: string; intakeId: string; channel: string; sessionState: string; startedAt: string }>(
+        `SELECT id, intake_id AS "intakeId", channel, session_state AS "sessionState", started_at AS "startedAt"
+         FROM consultations WHERE physician_user_id=$1 AND status='in_progress' ORDER BY started_at DESC LIMIT 50`, [userId])).rows;
+      // Who is the patient? Mostly the member; for a dependant, show their name, relationship and age.
+      const out = [];
+      for (const r of rows) {
+        const d = (await c.query<{ dependant_id: string; full_name_enc: Buffer; born_on_enc: Buffer; relationship: string }>('SELECT * FROM patient_of_intake($1)', [r.intakeId])).rows[0];
+        const patient = d ? { forDependant: true, name: this.crypto.decrypt(d.full_name_enc, `dependant:${d.dependant_id}:name`), relationship: d.relationship,
+          ageYears: Math.floor((Date.now() - Date.parse(this.crypto.decrypt(d.born_on_enc, `dependant:${d.dependant_id}:born`))) / 31_557_600_000) } : { forDependant: false };
+        out.push({ ...r, patient });
+      }
+      return out;
+    }, { userId });
   }
 
   /** Orders waiting for a second approver. Reading the medicines is a clinical access and is audited. */

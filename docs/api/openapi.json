@@ -2198,7 +2198,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/intake.controller.ts:70",
+        "x-source": "apps/api/src/clinical/intake.controller.ts:75",
         "security": [
           {
             "bearer": []
@@ -2996,7 +2996,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/clinical/triage.controller.ts:108",
+        "x-source": "apps/api/src/clinical/triage.controller.ts:111",
         "security": [
           {
             "bearer": []

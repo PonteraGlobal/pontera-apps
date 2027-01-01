@@ -483,3 +483,32 @@ describe('privacy and database enforcement', () => {
     expect(aud).not.toContain(w.code);
   });
 });
+
+describe('care for a dependant (family cover)', () => {
+  it('the guardian asks for care for a registered dependant; the doctor sees who the patient is; cover and prescription stay with the guardian; nobody else\'s dependant can be used', async () => {
+    const m = await member(40.1); const stranger = await member(40.2); const phys = await as(['physician']);
+    const dep = (await http().post('/api/v1/members/me/dependants').set(m.auth).send({ fullName: 'Ama Bello', bornOn: '2019-04-02', relationship: 'child', guardianConsent: true }).expect(201)).body;
+    const strangerDep = (await http().post('/api/v1/members/me/dependants').set(stranger.auth).send({ fullName: 'Tunde Ojo', bornOn: '2018-01-01', relationship: 'child', guardianConsent: true }).expect(201)).body;
+    const depId = dep.id as string;
+    // someone else's dependant, or an unknown one, is refused
+    await http().post('/api/v1/intakes').set(m.auth).send({ complaint: 'fever since yesterday', dependantId: strangerDep.id }).expect(400);
+    const intakeId = (await http().post('/api/v1/intakes').set(m.auth).send({ complaint: 'Main concern: fever since yesterday', dependantId: depId }).expect(201)).body.id as string;
+    // the doctor reads it and sees the patient is the child
+    const detail = (await http().get(`/api/v1/clinical/waiting/${intakeId}`).set(phys.auth).expect(200)).body;
+    expect(detail.patient).toMatchObject({ forDependant: true, name: 'Ama Bello', relationship: 'child' });
+    expect(detail.patient.ageYears).toBeGreaterThanOrEqual(6);
+    const con = await consult(phys, intakeId);
+    const open = (await http().get('/api/v1/clinical/consultations').set(phys.auth).expect(200)).body.find((c: { id: string }) => c.id === con);
+    expect(open.patient).toMatchObject({ forDependant: true, name: 'Ama Bello' });
+    const rx = (await issue(phys, con).expect(201)).body;
+    const row = (await h.owner.query('SELECT member_user_id, dependant_id FROM prescriptions WHERE id=$1', [rx.id])).rows[0];
+    expect(row).toMatchObject({ member_user_id: m.id, dependant_id: depId });                  // delivered to, and paid for by, the guardian
+    // the guardian's history says who it was for; the audit trail carries no name
+    const hist = (await http().get('/api/v1/members/me/history').set(m.auth).expect(200)).body.items[0];
+    expect(hist.forWho).toBe('Ama Bello (child)');
+    expect(JSON.stringify((await h.owner.query(`SELECT metadata FROM audit_events WHERE actor_user_id=$1`, [m.id])).rows)).not.toContain('Ama');
+    // a normal request still has no dependant
+    const self = await intake(m);
+    expect((await http().get(`/api/v1/clinical/waiting/${self}`).set(phys.auth).expect(200)).body.patient).toEqual({ forDependant: false });
+  });
+});

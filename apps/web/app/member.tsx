@@ -250,7 +250,7 @@ function CarePage({ token }: { token: string }) {
   </>);
 }
 
-interface HistoryItem { id: string; madeAt: string; summary: string; state: string; doctor: string | null; consultationStartedAt: string | null; consultationEndedAt: string | null; prescriptions: number }
+interface HistoryItem { id: string; forWho?: string | null; madeAt: string; summary: string; state: string; doctor: string | null; consultationStartedAt: string | null; consultationEndedAt: string | null; prescriptions: number }
 const HISTORY_STATE: Record<string, string> = { waiting: 'Waiting for a doctor', with_doctor: 'With a doctor', completed: 'Completed', reviewed: 'Reviewed' };
 function HistoryCard({ token, refreshKey }: { token: string; refreshKey: string }) {
   const [items, setItems] = useState<HistoryItem[] | null>(null); const [error, setError] = useState('');
@@ -264,7 +264,7 @@ function HistoryCard({ token, refreshKey }: { token: string; refreshKey: string 
         <table><thead><tr><th>Date</th><th>Complaint</th><th>Doctor</th><th>Status</th></tr></thead>
           <tbody>{items.map((i) => <tr key={i.id}>
             <td>{new Date(i.madeAt).toLocaleDateString('en-NG', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
-            <td>{i.summary}</td>
+            <td>{i.forWho ? <strong>For {i.forWho}. </strong> : null}{i.summary}</td>
             <td>{i.doctor ? `Dr ${i.doctor.replace(/^dr\.?\s+/i, '')}` : '—'}</td>
             <td>{HISTORY_STATE[i.state] ?? i.state}{i.prescriptions > 0 ? ` · ${i.prescriptions} prescription${i.prescriptions > 1 ? 's' : ''}` : ''}</td>
           </tr>)}</tbody></table>
@@ -377,6 +377,8 @@ export function composeComplaint(f: { main: string; onset: string; course: strin
 
 function IntakeCard({ token, onSent }: { token: string; onSent: (r: IntakeResult) => void }) {
   const empty = { main: '', onset: '', course: '', severity: '', symptoms: [] as string[], tried: '', history: '', story: '', wish: '' };
+  const deps = useFeed<{ items: { id: string; fullName: string; relationship: string; ageYears: number }[] }>(token, '/api/v1/members/me/dependants', 120000).data?.items ?? [];
+  const [who, setWho] = useState('');
   const [f, setF] = useState(empty); const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [preview, setPreview] = useState(false);
   const set = <K extends keyof typeof empty>(k: K, v: (typeof empty)[K]) => setF((x) => ({ ...x, [k]: v }));
   const text = composeComplaint(f);
@@ -384,7 +386,7 @@ function IntakeCard({ token, onSent }: { token: string; onSent: (r: IntakeResult
   const toggle = (x: string) => set('symptoms', f.symptoms.includes(x) ? f.symptoms.filter((y) => y !== x) : [...f.symptoms, x]);
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError('');
-    try { onSent(await api<IntakeResult>('/api/v1/intakes', { method: 'POST', token, body: { complaint: text } })); }
+    try { onSent(await api<IntakeResult>('/api/v1/intakes', { method: 'POST', token, body: { complaint: text, ...(who ? { dependantId: who } : {}) } })); }
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
   const choice = (label: string, options: string[], value: string, on: (v: string) => void) => (
@@ -396,6 +398,12 @@ function IntakeCard({ token, onSent }: { token: string; onSent: (r: IntakeResult
       <h2 id="intake-h">Make a complaint</h2>
       <p className="muted">Answer as fully as you can. A nurse reads this first and sends you to a doctor, so a clear account saves time. This is not a diagnosis.</p>
       <form onSubmit={submit}>
+        {deps.length > 0 && (
+          <fieldset className="chips"><legend>Who is this for?</legend>
+            <label className={`chip${who === '' ? ' on' : ''}`}><input type="radio" name="who" checked={who === ''} onChange={() => setWho('')} /> Me</label>
+            {deps.map((d) => <label key={d.id} className={`chip${who === d.id ? ' on' : ''}`}><input type="radio" name="who" checked={who === d.id} onChange={() => setWho(d.id)} /> {d.fullName} ({d.relationship}, {d.ageYears})</label>)}
+          </fieldset>
+        )}
         <label htmlFor="c-main">What is the main problem? (required)</label>
         <input id="c-main" value={f.main} onChange={(e) => set('main', e.target.value)} maxLength={200} placeholder="For example: frequent yawning, tiredness and mild headaches" required />
         {choice('When did it start? (required)', ONSET, f.onset, (v) => set('onset', v))}

@@ -33,7 +33,10 @@ export class WaitingController {
       if (!row) throw new NotFoundException();
       await this.audit.record({ actorUserId: p.userId, actorRole: p.activeRole, action: 'intake.read', resourceType: 'intake', resourceId: id, outcome: 'success', retentionClass: 'clinical_access' }, c);
       const noteEnc = (await c.query<{ n: Buffer | null }>('SELECT triage_note_for($1) AS n', [id])).rows[0]?.n;
-      return { id, createdAt: row.created_at, labels: label(row.red_flag_rule_ids), redFlag: row.red_flag_rule_ids.length > 0, complaint: this.crypto.decrypt(row.complaint_enc, `intake:${row.member_user_id}`),
+      const dep = (await c.query<{ dependant_id: string; full_name_enc: Buffer; born_on_enc: Buffer; relationship: string }>('SELECT * FROM patient_of_intake($1)', [id])).rows[0];
+      const patient = dep ? { forDependant: true, name: this.crypto.decrypt(dep.full_name_enc, `dependant:${dep.dependant_id}:name`), relationship: dep.relationship,
+        ageYears: Math.floor((Date.now() - Date.parse(this.crypto.decrypt(dep.born_on_enc, `dependant:${dep.dependant_id}:born`))) / 31_557_600_000) } : { forDependant: false };
+      return { id, patient, createdAt: row.created_at, labels: label(row.red_flag_rule_ids), redFlag: row.red_flag_rule_ids.length > 0, complaint: this.crypto.decrypt(row.complaint_enc, `intake:${row.member_user_id}`),
         triageNote: noteEnc ? this.crypto.decrypt(noteEnc, `triage:${id}`) : null };
     }, { userId: p.userId });
   }
