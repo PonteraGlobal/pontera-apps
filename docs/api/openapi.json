@@ -239,7 +239,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:49",
+        "x-source": "apps/api/src/auth/auth.controller.ts:72",
         "security": [
           {
             "bearer": []
@@ -267,7 +267,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:61",
+        "x-source": "apps/api/src/auth/auth.controller.ts:84",
         "security": [
           {
             "bearer": []
@@ -295,7 +295,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:41",
+        "x-source": "apps/api/src/auth/auth.controller.ts:42",
         "security": [
           {
             "bearer": []
@@ -323,7 +323,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:44",
+        "x-source": "apps/api/src/auth/auth.controller.ts:45",
         "security": [
           {
             "bearer": []
@@ -345,7 +345,7 @@
             "description": "Success"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:19",
+        "x-source": "apps/api/src/auth/auth.controller.ts:20",
         "security": [],
         "x-access": "public (no sign-in; partner webhooks are verified by signature)"
       }
@@ -363,7 +363,7 @@
             "description": "Success"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:25",
+        "x-source": "apps/api/src/auth/auth.controller.ts:26",
         "security": [],
         "x-access": "public (no sign-in; partner webhooks are verified by signature)"
       }
@@ -387,7 +387,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:31",
+        "x-source": "apps/api/src/auth/auth.controller.ts:32",
         "security": [
           {
             "bearer": []
@@ -415,7 +415,7 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:36",
+        "x-source": "apps/api/src/auth/auth.controller.ts:37",
         "security": [
           {
             "bearer": []
@@ -443,7 +443,147 @@
             "description": "Signed in, but not allowed"
           }
         },
-        "x-source": "apps/api/src/auth/auth.controller.ts:55",
+        "x-source": "apps/api/src/auth/auth.controller.ts:78",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/webauthn/login/options": {
+      "post": {
+        "operationId": "Auth_webauthnLoginOptions",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Webauthn login options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:63",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/webauthn/login/verify": {
+      "post": {
+        "operationId": "Auth_webauthnLoginVerify",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Webauthn login verify",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:66",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/webauthn/register/options": {
+      "post": {
+        "operationId": "Auth_webauthnRegisterOptions",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Webauthn register options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:54",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/webauthn/register/verify": {
+      "post": {
+        "operationId": "Auth_webauthnRegisterVerify",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Webauthn register verify",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:57",
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "x-access": "any signed-in user; the service decides"
+      }
+    },
+    "/api/v1/auth/webauthn/status": {
+      "get": {
+        "operationId": "Auth_webauthnStatus",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Webauthn status",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "description": "Not signed in"
+          },
+          "403": {
+            "description": "Signed in, but not allowed"
+          }
+        },
+        "x-source": "apps/api/src/auth/auth.controller.ts:51",
         "security": [
           {
             "bearer": []

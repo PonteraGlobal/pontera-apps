@@ -1,8 +1,9 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
 import { z } from 'zod';
 import { isRole, Role } from '@pontera/shared';
 import { BadRequestException } from '@nestjs/common';
 import { AuthService } from './auth.service';
+import { WebauthnService } from './webauthn.service';
 import { AuthenticatedOnly, CurrentPrincipal, Public } from '../rbac/rbac';
 import { Principal } from './session.service';
 
@@ -14,7 +15,7 @@ function parse<T>(schema: z.ZodType<T>, body: unknown): T {
 
 @Controller('api/v1/auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(private readonly auth: AuthService, private readonly webauthn: WebauthnService) {}
 
   @Public() @Post('otp/request') @HttpCode(202)
   async requestOtp(@Body() body: unknown) {
@@ -44,6 +45,28 @@ export class AuthController {
   @AuthenticatedOnly() @Post('mfa/verify') @HttpCode(204)
   async verifyMfa(@CurrentPrincipal() p: Principal, @Body() body: unknown) {
     await this.auth.verifyTotpFactor(p, parse(z.object({ code: z.string().length(6) }), body).code);
+  }
+
+  // Security key (WebAuthn) for system administrators. The browser library builds and reads the JSON; the service checks every byte.
+  @AuthenticatedOnly() @Get('webauthn/status')
+  webauthnStatus(@CurrentPrincipal() p: Principal) { return this.webauthn.status(p); }
+
+  @AuthenticatedOnly() @Post('webauthn/register/options') @HttpCode(200)
+  webauthnRegisterOptions(@CurrentPrincipal() p: Principal) { return this.webauthn.registerOptions(p); }
+
+  @AuthenticatedOnly() @Post('webauthn/register/verify') @HttpCode(200)
+  webauthnRegisterVerify(@CurrentPrincipal() p: Principal, @Body() body: unknown) {
+    const b = parse(z.object({ response: z.object({ id: z.string(), rawId: z.string(), type: z.literal('public-key'), response: z.object({ transports: z.array(z.string()).optional() }).passthrough() }).passthrough(), label: z.string().max(60).optional() }), body);
+    return this.webauthn.registerVerify(p, b.response as never, b.label);
+  }
+
+  @AuthenticatedOnly() @Post('webauthn/login/options') @HttpCode(200)
+  webauthnLoginOptions(@CurrentPrincipal() p: Principal) { return this.webauthn.loginOptions(p); }
+
+  @AuthenticatedOnly() @Post('webauthn/login/verify') @HttpCode(200)
+  webauthnLoginVerify(@CurrentPrincipal() p: Principal, @Body() body: unknown) {
+    const b = parse(z.object({ response: z.object({ id: z.string(), rawId: z.string(), type: z.literal('public-key'), response: z.object({}).passthrough() }).passthrough() }), body);
+    return this.webauthn.loginVerify(p, b.response as never);
   }
 
   @AuthenticatedOnly() @Post('device/bind') @HttpCode(200)

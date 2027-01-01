@@ -10,6 +10,7 @@ import { FlagsService } from './flags/flags.service';
 import { BreakGlassService } from './breakglass/break-glass.service';
 import { SessionService } from './auth/session.service';
 import { AuthService } from './auth/auth.service';
+import { WebauthnService } from './auth/webauthn.service';
 import { AuthController } from './auth/auth.controller';
 import { AdminController } from './admin/admin.controller';
 import { HealthController } from './health/health.controller';
@@ -83,7 +84,7 @@ export class AppModule {
         LogisticsService, TelemedicineService, LabService, EnrolmentService, LicenceService,
         PaymentsService, NetworkService, DispensingPolicyService,
         NotificationService, OutboxWorker, EscalationWorker, ExpiryWorker, ReminderWorker, Scheduler,
-        AuditService, FlagsService, BreakGlassService, SessionService, AuthService,
+        AuditService, FlagsService, BreakGlassService, SessionService, AuthService, WebauthnService,
         // Order matters: authenticate first, then authorise. Both are global (deny by default).
         { provide: APP_GUARD, useClass: AuthGuard },
         { provide: APP_GUARD, useClass: PermissionsGuard },

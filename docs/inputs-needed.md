@@ -120,3 +120,5 @@ Mobile app shell, enrolment (agents, groups, dependants), consent module, pharma
 - **Your own phone number** (for `SMS_REAL_ALLOWLIST`) so real texts can be tried safely. Until then nothing real is sent.
 - A **Sendchamp sender name** approved for "Pontera" (texts currently go out under the default sender).
 - The **Sendbox** documents: the page shared was Sandbox (sandbox.co.in, an Indian verification-API company) and the MyCoverGenius page was a product list; neither has what is needed to build the courier or insurer integrations.
+
+- **Security-key recovery:** what happens if an administrator loses every key (who may reset it, and how it is approved). Please also try the sign-in once with a physical security key.

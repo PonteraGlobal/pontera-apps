@@ -32,6 +32,8 @@ const schema = z.object({
   MAPBOX_PUBLIC_TOKEN: z.string().optional(),
   // 'totp_mvp' lets a system_admin sign in with phone code + authenticator code (no hardware key). MVP-only; the
   // default 'hardware_key' keeps the strict rule, which needs a security-key feature that is not built yet (F-91).
+  // Security-key (WebAuthn) relying-party id: the site's host name. Defaults to the host of WEB_ORIGIN (localhost in development).
+  WEBAUTHN_RP_ID: z.string().optional(),
   SYSADMIN_AUTH: z.enum(['hardware_key', 'totp_mvp']).default('hardware_key'),
   LAB_PROVIDER: z.enum(['mock']).default('mock'),   // a real lab partner is added behind LabProvider when chosen
   LAB_MOCK_SECRET: z.string().min(16).default('dev-only-mock-lab-secret'),

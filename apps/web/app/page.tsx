@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from './api';
 import { AgentConsole, GroupAdminConsole, SupervisorConsole } from './enrol';
 import { MemberApp } from './member';
+import { SecurityKeyCard } from './security-key';
 import { LicenceCard, PractitionerGate, TriageDesk } from './triage';
 import { DutyCard, FinanceConsole, MedicalDirectorConsole, NetworkConsole, OperationsConsole, PharmacyConsole, PhysicianConsole } from './staff';
 
@@ -118,7 +119,11 @@ function Account({ token, me, onChanged, onSignOut }: { token: string; me: Me; o
       )}
 
       {me.activeRole && stepUp.length > 0 && (
-        stepUp.every((f) => f === 'mfa')
+        stepUp.includes('mfa') && stepUp.every((f) => f === 'mfa' || f === 'hardware_key')
+          ? <MfaCard token={token} provisioned={me.mfaProvisioned} onDone={onChanged} />
+          : stepUp.length === 1 && stepUp[0] === 'hardware_key'
+          ? <SecurityKeyCard token={token} onDone={onChanged} />
+          : stepUp.every((f) => f === 'mfa')
           ? <MfaCard token={token} provisioned={me.mfaProvisioned} onDone={onChanged} />
           : stepUp.includes('pin')
           ? <PinCard token={token} onDone={onChanged} />
