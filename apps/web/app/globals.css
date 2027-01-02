@@ -72,3 +72,8 @@ label.chip input { position:absolute; opacity:0; width:1px; height:1px; }
 label.chip:focus-within { outline:3px solid var(--brand); outline-offset:2px; }
 pre.summary, blockquote { white-space:pre-wrap; }
 pre.summary { background:var(--card-alt, rgba(127,127,127,.1)); padding:12px; border-radius:8px; font:inherit; }
+
+/* front door: three panels */
+.portals { display:grid; gap:14px; grid-template-columns:1fr; margin:14px 0; }
+@media (min-width:760px) { .portals { grid-template-columns:repeat(3,1fr); } main:has(.portals) { max-width:1000px; } }
+.tile.portal { min-height:190px; padding:22px; } .tile.portal .ico { font-size:2.4rem; } .tile.portal .t { font-size:1.3rem; } .tile.portal .d { font-size:.98rem; }

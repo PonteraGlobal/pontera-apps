@@ -8,6 +8,19 @@ import { SecurityKeyCard } from './security-key';
 import { LicenceCard, PractitionerGate, TriageDesk } from './triage';
 import { DutyCard, FinanceConsole, MedicalDirectorConsole, NetworkConsole, OperationsConsole, PharmacyConsole, PhysicianConsole } from './staff';
 
+const PORTAL_KEY = 'pontera.portal';
+
+export type PortalId = 'clients' | 'professionals' | 'facilities';
+/** Which roles belong to which front door. Anything not listed as client or professional is facility/operations staff. */
+const CLIENT_ROLES = ['member', 'group_admin'];
+const PROFESSIONAL_ROLES = ['physician', 'triage_nurse', 'medical_director'];
+function portalOf(role: string): PortalId { return CLIENT_ROLES.includes(role) ? 'clients' : PROFESSIONAL_ROLES.includes(role) ? 'professionals' : 'facilities'; }
+const PORTALS: { id: PortalId; icon: string; title: string; text: string }[] = [
+  { id: 'clients', icon: '👪', title: 'Clients', text: 'Book appointments for consultation, access your health records, and manage your health, including family' },
+  { id: 'professionals', icon: '🩺', title: 'Professionals', text: 'Teleconsult, prescribe & manage patients, grow your practice' },
+  { id: 'facilities', icon: '🏥', title: 'Facilities', text: 'Manage resources, billing, payroll, inventory, reporting and operation' },
+];
+
 const TOKEN_KEY = 'pontera.session'; // sessionStorage: cleared when the tab closes. See findings F-39 on cookie hardening.
 
 type Me = { mfaProvisioned: boolean; userId: string; roles: string[]; activeRole: string | null; stepUpRequired: Record<string, string[]> };
@@ -16,8 +29,11 @@ export default function Home() {
   const [token, setToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [me, setMe] = useState<Me | null>(null);
+  const [portal, setPortalState] = useState<PortalId | null>(null);
+  const setPortal = useCallback((p: PortalId | null) => { setPortalState(p); try { if (p) sessionStorage.setItem(PORTAL_KEY, p); else sessionStorage.removeItem(PORTAL_KEY); } catch { /* ignore */ } }, []);
 
   useEffect(() => {
+    try { const p = sessionStorage.getItem(PORTAL_KEY); if (p === 'clients' || p === 'professionals' || p === 'facilities') setPortalState(p); } catch { /* ignore */ }
     try { setToken(sessionStorage.getItem(TOKEN_KEY)); } catch { /* storage unavailable: stay signed out */ }
     setReady(true);
   }, []);
@@ -25,8 +41,8 @@ export default function Home() {
   const signOut = useCallback(async () => {
     if (token) await api('/api/v1/auth/logout', { method: 'POST', token }).catch(() => undefined);
     try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
-    setToken(null); setMe(null);
-  }, [token]);
+    setToken(null); setMe(null); setPortal(null);
+  }, [token, setPortal]);
 
   const loadMe = useCallback(async (t: string) => {
     try { setMe(await api<Me>('/api/v1/me', { token: t })); }
@@ -38,18 +54,55 @@ export default function Home() {
   return (
     <main>
       <div className="topbar"><span className="brand">Pontera</span></div>
-      {!token && <div className="hero"><h1>Care you can reach</h1><p>See a doctor, get your medicine brought to you, and pay for your cover your way. Sign in with your phone number.</p></div>}
       <div className="banner" role="note">
         <strong>This is a test version.</strong>
       </div>
-      {!token ? <SignIn onSignedIn={(t) => { try { sessionStorage.setItem(TOKEN_KEY, t); } catch { /* ignore */ } setToken(t); }} />
+      {!token ? (!portal ? <PortalChooser onPick={setPortal} />
+        : <SignIn portal={portal} onBack={() => setPortal(null)} onSignedIn={(t) => { try { sessionStorage.setItem(TOKEN_KEY, t); } catch { /* ignore */ } setToken(t); }} />)
         : !me ? <p className="muted">Loading your account…</p>
-        : <Account token={token} me={me} onChanged={() => loadMe(token)} onSignOut={signOut} />}
+        : <PortalGate token={token} me={me} portal={portal} onChanged={() => loadMe(token)} onSignOut={signOut} onWrongDoor={setPortal} />}
     </main>
   );
 }
 
-function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
+function PortalChooser({ onPick }: { onPick: (p: PortalId) => void }) {
+  return (
+    <section aria-label="Choose where to sign in">
+      <h1>Welcome to Pontera</h1>
+      <p className="muted">Choose where you are signing in.</p>
+      <div className="portals">
+        {PORTALS.map((p) => (
+          <button key={p.id} className="tile portal" onClick={() => onPick(p.id)}>
+            <span className="ico" aria-hidden>{p.icon}</span><span className="t">{p.title}</span><span className="d">{p.text}</span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Only shows the account's roles that belong to the door it came through. Display separation only: the API itself does not know which door was used. */
+function PortalGate({ token, me, portal, onChanged, onSignOut, onWrongDoor }: { token: string; me: Me; portal: PortalId | null; onChanged: () => void; onSignOut: () => void; onWrongDoor: (p: PortalId | null) => void }) {
+  const target = portal ?? (me.roles.length ? portalOf(me.roles[0]) : null);
+  const roles = target ? me.roles.filter((r) => portalOf(r) === target) : me.roles;
+  const active = me.activeRole && roles.includes(me.activeRole) ? me.activeRole : null;
+  const mustSwitch = roles.length === 1 && me.activeRole !== roles[0];
+  useEffect(() => { if (!portal && target) onWrongDoor(target); }, [portal, target, onWrongDoor]);
+  useEffect(() => { if (mustSwitch) void api('/api/v1/auth/role/switch', { method: 'POST', token, body: { role: roles[0] } }).then(onChanged).catch(() => undefined); }, [mustSwitch, roles, token, onChanged]);
+  if (roles.length === 0) {
+    const others = Array.from(new Set(me.roles.map(portalOf)));
+    return (
+      <section className="card" role="alert"><h2>Wrong door</h2>
+        <p>This phone number is not set up for {PORTALS.find((p) => p.id === portal)?.title ?? 'this'} sign-in.{others.length > 0 && <> It is set up for: {others.map((o) => PORTALS.find((p) => p.id === o)?.title).join(', ')}.</>}</p>
+        <div className="row"><button onClick={onSignOut}>Sign out and choose again</button></div>
+      </section>
+    );
+  }
+  if (mustSwitch) return <p className="muted">Loading your account…</p>;
+  return <Account token={token} me={{ ...me, roles, activeRole: active }} onChanged={onChanged} onSignOut={onSignOut} />;
+}
+
+function SignIn({ portal, onBack, onSignedIn }: { portal: PortalId; onBack: () => void; onSignedIn: (token: string) => void }) {
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
@@ -71,12 +124,13 @@ function SignIn({ onSignedIn }: { onSignedIn: (token: string) => void }) {
 
   return (
     <section className="card" aria-labelledby="signin-h">
-      <h2 id="signin-h">Sign in</h2>
+      <div className="row" style={{ justifyContent: 'space-between' }}><h2 id="signin-h">Sign in: {PORTALS.find((p) => p.id === portal)?.title}</h2><button type="button" className="secondary" onClick={onBack}>← Back</button></div>
+      <p className="muted">{PORTALS.find((p) => p.id === portal)?.text}</p>
       {!sent ? (
         <form onSubmit={requestCode}>
           <label htmlFor="phone">Your phone number</label>
           <input id="phone" inputMode="tel" autoComplete="tel" placeholder="0803 123 4567" value={phone} onChange={(e) => setPhone(e.target.value)} required />
-          <p className="muted">We will send a 6-digit code to this number. Doctors, nurses and other staff are asked for a second code from their authenticator app after this one.</p>
+          <p className="muted">We will send a 6-digit code to this number. {portal === 'clients' ? '' : 'You will be asked for a second code from your authenticator app after this one.'}</p>
           <button disabled={busy || phone.trim().length < 10}>{busy ? 'Sending…' : 'Send me a code'}</button>
         </form>
       ) : (
