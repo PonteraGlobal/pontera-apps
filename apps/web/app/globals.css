@@ -3,7 +3,7 @@
 @media (prefers-color-scheme: dark) { :root { --bg:#10161c; --card:#18222b; --ink:#eef3f7; --muted:#a9b8c4; --line:#2c3a46;
   --brand:#3fbfa6; --brand-ink:#06201b; --warn-bg:#3a3012; --warn-line:#a98a2b; --bad-bg:#3b1a1a; --bad-line:#e0645a; --ok:#3fbfa6; } }
 * { box-sizing: border-box; }
-body { margin:0; background:var(--bg); color:var(--ink); font:18px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 main { max-width: 680px; margin: 0 auto; padding: 16px; }
 h1 { font-size: 1.6rem; margin: 8px 0 4px; } h2 { font-size: 1.25rem; margin: 0 0 8px; }
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin:16px 0; }
@@ -77,3 +77,10 @@ pre.summary { background:var(--card-alt, rgba(127,127,127,.1)); padding:12px; bo
 .portals { display:grid; gap:14px; grid-template-columns:1fr; margin:14px 0; }
 @media (min-width:760px) { .portals { grid-template-columns:repeat(3,1fr); } main:has(.portals) { max-width:1000px; } }
 .tile.portal { min-height:190px; padding:22px; } .tile.portal .ico { font-size:2.4rem; } .tile.portal .t { font-size:1.3rem; } .tile.portal .d { font-size:.98rem; }
+
+/* compact first page: fits one screen */
+.hero { padding:14px 18px; margin:8px 0; } .hero h1 { font-size:1.4rem; } .hero p { font-size:.95rem; }
+.banner { padding:6px 12px; margin:8px 0; font-size:.85rem; }
+.tile.portal { min-height:0; padding:16px; } .tile.portal .ico { font-size:1.9rem; } .tile.portal .t { font-size:1.15rem; } .tile.portal .d { font-size:.9rem; }
+ul.duties { list-style:none; padding:0; margin:8px 0 12px; display:grid; gap:4px; font-size:.88rem; color:var(--muted); } ul.duties strong { color:var(--ink); }
+@media (max-width:480px) { body { font-size:16px; } }

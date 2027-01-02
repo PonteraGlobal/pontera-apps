@@ -21,6 +21,23 @@ const PORTALS: { id: PortalId; icon: string; title: string; text: string }[] = [
   { id: 'facilities', icon: '🏥', title: 'Facilities', text: 'Manage resources, billing, payroll, inventory, reporting and operation' },
 ];
 
+const DUTIES: Record<'professionals' | 'facilities', [string, string][]> = {
+  professionals: [
+    ['Physician', 'Sees patients by video, prescribes, orders labs'],
+    ['Triage nurse', 'Sorts the queue and flags urgent cases'],
+    ['Medical director', 'Oversees care, licences and clinical rules'],
+  ],
+  facilities: [
+    ['Pharmacy', 'Fills prescriptions and hands medicine to the rider'],
+    ['Network manager', 'Onboards pharmacies and partners'],
+    ['Operations manager', 'Watches deliveries and fixes problems'],
+    ['Finance officer', 'Payments, payouts and reports'],
+    ['Agent supervisor', 'Leads the enrolment agents'],
+    ['Enrolment agent', 'Signs members up in the field'],
+    ['System administrator', 'Access, keys and security'],
+  ],
+};
+
 const TOKEN_KEY = 'pontera.session'; // sessionStorage: cleared when the tab closes. See findings F-39 on cookie hardening.
 
 type Me = { mfaProvisioned: boolean; userId: string; roles: string[]; activeRole: string | null; stepUpRequired: Record<string, string[]> };
@@ -68,8 +85,8 @@ export default function Home() {
 function PortalChooser({ onPick }: { onPick: (p: PortalId) => void }) {
   return (
     <section aria-label="Choose where to sign in">
-      <h1>Welcome to Pontera</h1>
-      <p className="muted">Choose where you are signing in.</p>
+      <div className="hero"><h1>Care you can reach</h1><p>See a doctor, get medicine delivered, pay your way.</p></div>
+      <p className="muted" style={{ margin: '6px 0' }}>Choose where you are signing in.</p>
       <div className="portals">
         {PORTALS.map((p) => (
           <button key={p.id} className="tile portal" onClick={() => onPick(p.id)}>
@@ -126,6 +143,7 @@ function SignIn({ portal, onBack, onSignedIn }: { portal: PortalId; onBack: () =
     <section className="card" aria-labelledby="signin-h">
       <div className="row" style={{ justifyContent: 'space-between' }}><h2 id="signin-h">Sign in: {PORTALS.find((p) => p.id === portal)?.title}</h2><button type="button" className="secondary" onClick={onBack}>← Back</button></div>
       <p className="muted">{PORTALS.find((p) => p.id === portal)?.text}</p>
+      {portal !== 'clients' && <ul className="duties">{DUTIES[portal].map(([r, d]) => <li key={r}><strong>{r}</strong> {d}</li>)}</ul>}
       {!sent ? (
         <form onSubmit={requestCode}>
           <label htmlFor="phone">Your phone number</label>
